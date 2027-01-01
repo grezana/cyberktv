@@ -4,307 +4,31 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>CyberKTV — TV</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@400;600;700&family=Noto+Sans:wght@400;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
-<style>
-*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
-html,body{width:100%;height:100%;overflow:hidden;background:#000}
-
-/* ── Themes ───────────────────────────────────────────── */
-:root{
-  --bg:#060612;--bg2:#0d0d25;--a1:#00f5ff;--a2:#ff006e;--a3:#7b2fff;
-  --text:#ffffff;--text2:#99aacc;
-  --glass:rgba(6,6,24,0.85);--border:rgba(0,245,255,0.22);
-  --glow:0 0 20px rgba(0,245,255,0.45);
-  --font-h:'Orbitron',sans-serif;--font-b:'Rajdhani',sans-serif;
-  --scan:none;
-  --vignette:radial-gradient(ellipse at center,transparent 50%,rgba(0,0,0,0.55) 100%);
-}
-body.theme-ktv{
-  --bg:#110000;--bg2:#1e0000;--a1:#ffd700;--a2:#ff3333;--a3:#cc8800;
-  --text:#fff5e0;--text2:#cc9966;
-  --glass:rgba(17,0,0,0.88);--border:rgba(255,215,0,0.28);
-  --glow:0 0 24px rgba(255,215,0,0.4);
-  --font-h:'Noto Sans',sans-serif;--font-b:'Noto Sans',sans-serif;
-}
-body.theme-glass{
-  --bg:#080818;--bg2:#0f0f2a;--a1:#c8b8ff;--a2:#ff85c8;--a3:#85c8ff;
-  --text:#e8e8ff;--text2:#7777aa;
-  --glass:rgba(255,255,255,0.06);--border:rgba(255,255,255,0.14);
-  --glow:0 0 20px rgba(200,184,255,0.25);
-  --font-h:'Noto Sans',sans-serif;--font-b:'Noto Sans',sans-serif;
-}
-body.theme-retro{
-  --bg:#000000;--bg2:#000800;--a1:#00ff41;--a2:#ffff00;--a3:#00cc33;
-  --text:#00ff41;--text2:#007722;
-  --glass:rgba(0,8,0,0.9);--border:rgba(0,255,65,0.28);
-  --glow:0 0 14px rgba(0,255,65,0.55);
-  --font-h:'Share Tech Mono',monospace;--font-b:'Share Tech Mono',monospace;
-  --scan:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,0.16) 2px,rgba(0,0,0,0.16) 4px);
-}
-
-body{font-family:var(--font-b);color:var(--text);background:var(--bg);position:relative}
-
-/* ── Base layers ──────────────────────────────────────── */
-#player-wrap{position:fixed;inset:0;z-index:1;background:#000}
-#player-wrap iframe{width:100%;height:100%;border:0;display:block}
-#scanlines{position:fixed;inset:0;z-index:2;pointer-events:none;background:var(--scan)}
-#vignette{position:fixed;inset:0;z-index:3;pointer-events:none;background:var(--vignette)}
-#emoji-layer{position:fixed;inset:0;z-index:10;pointer-events:none;overflow:hidden}
-
-/* ── Emoji burst ──────────────────────────────────────── */
-@keyframes emojiBurst{
-  0%{transform:translate(-50%,-50%) scale(0) rotate(-8deg);opacity:0}
-  22%{transform:translate(-50%,-50%) scale(1.35) rotate(4deg);opacity:1}
-  55%{transform:translate(-50%,-50%) scale(1.05) rotate(-1deg);opacity:1}
-  100%{transform:translate(-50%,-50%) scale(0.7);opacity:0}
-}
-.emoji-burst{
-  position:absolute;pointer-events:none;
-  transform:translate(-50%,-50%) scale(0);
-  animation:emojiBurst 1.6s cubic-bezier(0.34,1.4,0.64,1) forwards;
-  filter:drop-shadow(0 4px 24px rgba(0,0,0,0.6));
-  line-height:1;
-}
-
-/* ── Activate overlay ─────────────────────────────────── */
-#activate-overlay{
-  position:fixed;inset:0;z-index:90;
-  display:flex;flex-direction:column;align-items:center;justify-content:center;
-  background:rgba(0,0,0,0.72);backdrop-filter:blur(6px);
-  cursor:pointer;gap:16px;
-}
-#activate-overlay.hidden{display:none}
-.act-icon{font-size:3.5rem;animation:actBounce 1.4s ease-in-out infinite}
-@keyframes actBounce{0%,100%{transform:translateY(0)}50%{transform:translateY(-12px)}}
-.act-text{
-  font-family:var(--font-h);font-size:clamp(1rem,2.5vw,1.5rem);color:var(--a1);
-  letter-spacing:0.15em;text-shadow:var(--glow);text-align:center;padding:0 20px;
-  animation:actPulse 1.8s ease-in-out infinite;
-}
-@keyframes actPulse{0%,100%{opacity:0.6}50%{opacity:1}}
-.act-sub{font-family:var(--font-b);font-size:.9rem;color:var(--text2);letter-spacing:.05em}
-
-/* ── Idle screen ──────────────────────────────────────── */
-#idle-screen{
-  position:fixed;inset:0;z-index:20;
-  display:flex;flex-direction:column;align-items:center;justify-content:center;
-  background:var(--bg);gap:28px;
-}
-.logo{font-family:var(--font-h);font-size:clamp(2rem,5vw,3.8rem);font-weight:900;
-  color:var(--a1);letter-spacing:0.15em;text-shadow:var(--glow)}
-.logo span{color:var(--a2)}
-#join-box{
-  display:flex;gap:40px;align-items:center;
-  background:var(--glass);border:1px solid var(--border);
-  border-radius:22px;padding:32px 44px;
-  backdrop-filter:blur(14px);box-shadow:var(--glow);
-}
-#qr-idle{border-radius:10px;flex-shrink:0;width:160px;height:160px;
-  background:#fff;overflow:hidden;display:flex;align-items:center;justify-content:center}
-#qr-idle img,#qr-idle canvas{width:160px!important;height:160px!important}
-.join-info{display:flex;flex-direction:column;gap:10px}
-.join-info .label{font-size:.88rem;color:var(--text2);letter-spacing:.08em;text-transform:uppercase}
-#room-code-big{font-family:var(--font-h);font-size:clamp(3rem,6vw,4.8rem);
-  font-weight:900;color:var(--a1);letter-spacing:.35em;text-shadow:var(--glow)}
-.join-info .url-hint{font-size:.9rem;color:var(--text2)}
-.join-info .url-hint strong{color:var(--a1)}
-.dots{display:flex;gap:7px;margin-top:6px}
-.dot{width:9px;height:9px;border-radius:50%;background:var(--a1);
-  animation:dotPulse 1.4s infinite ease-in-out}
-.dot:nth-child(2){animation-delay:.2s}.dot:nth-child(3){animation-delay:.4s}
-@keyframes dotPulse{0%,80%,100%{opacity:.2;transform:scale(1)}40%{opacity:1;transform:scale(1.3)}}
-
-/* ── No-song screen ───────────────────────────────────── */
-#no-song{
-  position:fixed;inset:0;z-index:5;display:none;
-  flex-direction:column;align-items:center;justify-content:center;
-  background:var(--bg);gap:16px;
-  font-family:var(--font-h);font-size:1.3rem;color:var(--text2);text-align:center;line-height:2
-}
-
-/* ── Combined corner badge (top-left) ─────────────────── */
-#corner-badge{
-  position:fixed;top:16px;left:16px;z-index:16;
-  display:none;align-items:center;gap:10px;
-  background:var(--glass);border:1px solid var(--border);
-  border-radius:14px;padding:8px 14px 8px 8px;
-  backdrop-filter:blur(12px);box-shadow:var(--glow);
-}
-#corner-badge.show{display:flex}
-#corner-qr{width:68px;height:68px;background:#fff;border-radius:7px;
-  overflow:hidden;display:flex;align-items:center;justify-content:center;flex-shrink:0}
-#corner-qr img,#corner-qr canvas{width:68px!important;height:68px!important}
-#corner-qr.hide{display:none}
-.corner-info{display:flex;flex-direction:column;gap:2px}
-.corner-label{font-size:.58rem;color:var(--text2);text-transform:uppercase;letter-spacing:.1em}
-#corner-code{font-family:var(--font-h);font-size:1.1rem;font-weight:700;
-  color:var(--a1);letter-spacing:.22em;text-shadow:var(--glow)}
-.corner-sub{font-size:.6rem;color:var(--text2)}
-
-/* ── Song info overlay ────────────────────────────────── */
-#song-info{
-  position:fixed;bottom:0;left:0;right:0;z-index:15;
-  padding:18px 28px 22px;
-  background:linear-gradient(to top,rgba(0,0,0,0.88) 0%,transparent 100%);
-  transition:opacity .4s,transform .4s;
-}
-#song-info.sidebar-open{right:300px}
-#song-info.hidden{opacity:0;transform:translateY(20px);pointer-events:none}
-#song-title{
-  font-family:var(--font-h);font-size:clamp(1.1rem,2.6vw,2rem);font-weight:700;
-  color:var(--text);text-shadow:0 2px 8px rgba(0,0,0,0.9);
-  white-space:nowrap;overflow:hidden;text-overflow:ellipsis
-}
-#singer-name{
-  font-family:var(--font-b);font-size:clamp(.9rem,1.5vw,1.3rem);
-  color:var(--a1);margin-top:4px;font-weight:600;text-shadow:var(--glow)
-}
-#singer-name::before{content:'🎤 '}
-
-/* ── Next-up card ─────────────────────────────────────── */
-#next-up{
-  position:fixed;bottom:24px;right:24px;z-index:15;
-  background:var(--glass);border:1px solid var(--border);
-  border-radius:12px;padding:11px 13px;
-  backdrop-filter:blur(10px);
-  display:none;align-items:center;gap:11px;max-width:270px;
-  box-shadow:var(--glow);
-}
-#next-up.show{display:flex}
-#next-up img{width:54px;height:40px;object-fit:cover;border-radius:5px;flex-shrink:0}
-.next-texts{overflow:hidden}
-.next-label{font-size:.68rem;text-transform:uppercase;letter-spacing:.1em;color:var(--a2);font-weight:700}
-.next-title{font-size:.82rem;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.next-singer{font-size:.75rem;color:var(--a1)}
-
-/* ── Queue sidebar ────────────────────────────────────── */
-#queue-sidebar{
-  position:fixed;top:0;right:0;bottom:0;z-index:14;width:290px;
-  background:var(--glass);border-left:1px solid var(--border);
-  backdrop-filter:blur(18px);display:flex;flex-direction:column;
-  transform:translateX(100%);transition:transform .35s ease;
-}
-#queue-sidebar.open{transform:translateX(0)}
-.sb-header{
-  padding:20px 16px 12px;font-family:var(--font-h);font-size:.82rem;
-  font-weight:700;color:var(--a1);letter-spacing:.12em;text-transform:uppercase;
-  border-bottom:1px solid var(--border);flex-shrink:0
-}
-#queue-list{flex:1;overflow-y:auto;padding:6px 0}
-#queue-list::-webkit-scrollbar{width:3px}
-#queue-list::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px}
-.q-item{display:flex;gap:9px;align-items:center;padding:8px 13px;
-  border-bottom:1px solid rgba(255,255,255,0.04)}
-.q-num{font-size:.72rem;color:var(--text2);width:16px;flex-shrink:0;text-align:center}
-.q-thumb{width:46px;height:34px;object-fit:cover;border-radius:4px;flex-shrink:0}
-.q-texts{overflow:hidden;flex:1}
-.q-title{font-size:.79rem;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.q-singer{font-size:.7rem;color:var(--a1)}
-.q-empty{padding:32px 16px;text-align:center;color:var(--text2);font-size:.88rem;line-height:1.7}
-/* Sidebar footer — client count */
-#sb-footer{
-  padding:10px 16px;border-top:1px solid var(--border);flex-shrink:0;
-  text-align:center;font-size:.72rem;color:var(--text2);
-}
-
-/* ── Score overlay ────────────────────────────────────── */
-#score-overlay{
-  position:fixed;inset:0;z-index:50;
-  display:none;flex-direction:column;align-items:center;justify-content:center;
-  background:rgba(0,0,0,0.72);backdrop-filter:blur(6px)
-}
-#score-overlay.show{display:flex}
-.score-card{
-  background:var(--glass);border:2px solid var(--a1);border-radius:26px;
-  padding:44px 60px;text-align:center;
-  box-shadow:var(--glow),0 0 60px rgba(0,0,0,0.6);
-  animation:scoreIn .5s cubic-bezier(0.34,1.56,0.64,1) both
-}
-@keyframes scoreIn{from{transform:scale(0.5) translateY(40px);opacity:0}to{transform:none;opacity:1}}
-.score-singer{font-family:var(--font-b);font-size:1.05rem;color:var(--text2);margin-bottom:4px}
-.score-song{font-family:var(--font-b);font-size:1.35rem;font-weight:700;color:var(--text);margin-bottom:22px}
-.score-number{
-  font-family:var(--font-h);font-size:clamp(4rem,10vw,6.5rem);font-weight:900;
-  color:var(--a1);text-shadow:var(--glow)
-}
-.score-stars{font-size:2.4rem;margin-top:14px;letter-spacing:.1em}
-
-/* ── Toast ────────────────────────────────────────────── */
-#emoji-toast{position:fixed;top:20px;left:50%;transform:translateX(-50%);z-index:20;
-  display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none}
-.toast-item{
-  background:var(--glass);border:1px solid var(--border);
-  border-radius:50px;padding:7px 16px;font-size:1.3rem;
-  backdrop-filter:blur(8px);
-  animation:toastIn .3s ease,toastOut .3s ease 2.4s forwards;
-  display:flex;align-items:center;gap:8px
-}
-.toast-name{font-size:.78rem;color:var(--text2)}
-@keyframes toastIn{from{opacity:0;transform:translateY(-16px)}to{opacity:1;transform:none}}
-@keyframes toastOut{to{opacity:0;transform:translateY(-16px)}}
-
-/* ── Song-added banner ────────────────────────────────── */
-#song-added-banner{
-  position:fixed;top:0;left:0;right:0;z-index:80;
-  display:flex;justify-content:center;pointer-events:none;
-}
-.sa-card{
-  margin-top:18px;
-  background:var(--glass);border:1px solid var(--border);
-  border-radius:16px;padding:10px 20px 10px 14px;
-  backdrop-filter:blur(18px) saturate(1.6);
-  box-shadow:0 4px 28px rgba(0,0,0,.55), 0 0 24px rgba(0,245,255,.15);
-  display:flex;align-items:center;gap:12px;max-width:520px;
-  animation:saBannerIn .38s cubic-bezier(.34,1.3,.64,1),
-            saBannerOut .32s ease 3.8s forwards;
-}
-body.theme-ktv   .sa-card{box-shadow:0 4px 28px rgba(0,0,0,.55),0 0 24px rgba(255,215,0,.18)}
-body.theme-glass .sa-card{box-shadow:0 4px 28px rgba(0,0,0,.45),0 0 24px rgba(208,188,255,.15)}
-body.theme-retro .sa-card{box-shadow:0 4px 28px rgba(0,0,0,.55),0 0 24px rgba(0,255,65,.2)}
-.sa-thumb{width:52px;height:38px;object-fit:cover;border-radius:6px;flex-shrink:0}
-.sa-texts{overflow:hidden;display:flex;flex-direction:column;gap:2px}
-.sa-label{font-size:.65rem;text-transform:uppercase;letter-spacing:.1em;color:var(--a2);font-weight:700;font-family:var(--font-h)}
-.sa-title{font-size:.88rem;color:var(--text);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:340px}
-.sa-singer{font-size:.75rem;color:var(--a1)}
-@keyframes saBannerIn{from{opacity:0;transform:translateY(-60px)}to{opacity:1;transform:none}}
-@keyframes saBannerOut{to{opacity:0;transform:translateY(-24px)}}
-</style>
+<link rel="stylesheet" href="/tv.css">
 </head>
-<body class="theme-neon">
-
-<div id="scanlines"></div>
-<div id="vignette"></div>
+<body>
+<div id="host-panel"><button id="get-pin">Host PIN · H</button><output id="host-code"></output><button hidden id="unlock">Unlock room</button></div>
 <div id="emoji-layer"></div>
 <div id="emoji-toast"></div>
 <div id="song-added-banner"></div>
 
-<!-- Idle screen -->
-<!-- Click-to-activate overlay: one tap unlocks Chrome audio/video autoplay for this session -->
-<div id="activate-overlay" class="hidden">
-  <div class="act-icon">👆</div>
-  <div class="act-text">TAP ANYWHERE TO START</div>
-  <div class="act-sub">Required to enable audio &amp; video playback</div>
-</div>
-
-<div id="idle-screen">
-  <div class="logo">Cyber<span>KTV</span></div>
-  <div id="join-box">
+<button id="activate-overlay">Press any key or tap to enable sound</button>
+<main id="idle-screen">
+  <div class="brand"><i></i>Cyber<span>KTV</span></div>
+  <section id="stage">
+    <img src="/mic.svg" alt="">
+    <h1>Pick your <em>song.</em></h1>
+    <p id="no-song">Add songs and control the TV from your phone.</p>
+  </section>
+  <section id="join-box">
+    <h2>Scan to join</h2>
     <div id="qr-idle"></div>
-    <div class="join-info">
-      <div class="label">Join with code</div>
-      <div id="room-code-big">----</div>
-      <div class="url-hint">Go to <strong id="join-url-hint">…</strong></div>
-      <div class="url-hint">or scan QR code</div>
-      <div class="dots"><div class="dot"></div><div class="dot"></div><div class="dot"></div></div>
-    </div>
-  </div>
-</div>
-
-<!-- No-song screen -->
-<div id="no-song">
-  Queue is empty.<br>Add a song from your phone 📱
-</div>
+    <div class="label">Room code</div>
+    <div id="room-code-big">----</div>
+    <strong id="join-url-hint"></strong>
+  </section>
+  <div id="online"></div>
+</main>
 
 <!-- YouTube player — always in DOM, visibility toggled via z-index layer -->
 <div id="player-wrap">
@@ -327,21 +51,16 @@ body.theme-retro .sa-card{box-shadow:0 4px 28px rgba(0,0,0,.55),0 0 24px rgba(0,
   <div id="singer-name">—</div>
 </div>
 
-<!-- Next-up card -->
-<div id="next-up">
-  <img id="next-thumb" src="" alt="">
-  <div class="next-texts">
-    <div class="next-label">Next Up</div>
-    <div class="next-title" id="next-title">—</div>
-    <div class="next-singer" id="next-singer">—</div>
-  </div>
+<div id="next-up" role="status">
+  <b>UP NEXT</b><strong id="next-singer"></strong>
+  <div id="next-track"><span id="next-title"></span></div>
 </div>
 
 <!-- Queue sidebar -->
 <div id="queue-sidebar">
-  <div class="sb-header">🎵 Up Next</div>
+  <div class="sb-header">Queue</div>
   <div id="queue-list"><div class="q-empty">No upcoming songs</div></div>
-  <div id="sb-footer">👥 <span id="client-count-text">0 guests online</span></div>
+  <div id="sb-footer"><span id="client-count-text">0 guests online</span></div>
 </div>
 
 <!-- Score overlay -->
@@ -364,33 +83,39 @@ body.theme-retro .sa-card{box-shadow:0 4px 28px rgba(0,0,0,.55),0 0 24px rgba(0,
 // needs to allow autoplay for the entire session.
 // ─────────────────────────────────────────────────────────
 let audioCtx = null;
+let reactionBus;
 let audioUnlocked = false;
 
 function getCtx() {
-  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  if (!audioCtx) {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    reactionBus = audioCtx.createDynamicsCompressor();
+    reactionBus.threshold.value = -16;
+    reactionBus.ratio.value = 8;
+    reactionBus.connect(audioCtx.destination);
+  }
   if (audioCtx.state === 'suspended') audioCtx.resume();
   return audioCtx;
 }
 
-function unlockAudio() {
-  if (audioUnlocked) return;
-  audioUnlocked = true;
-
-  audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-  if (audioCtx.state === 'suspended') audioCtx.resume();
-
-  document.getElementById('activate-overlay').classList.add('hidden');
-
-  // If a song was queued before the tap (mobile was fast), start it now
-  if (playerReady && player && state.currentSong && state.isPlaying) {
-    try { player.playVideo(); } catch (_) {}
+async function unlockAudio() {
+  if (audioUnlocked && audioCtx?.state === 'running') return;
+  const prompt = document.getElementById('activate-overlay');
+  try {
+    const ctx = getCtx();
+    if (ctx.state !== 'running') await ctx.resume();
+    audioUnlocked = ctx.state === 'running';
+    prompt.classList.toggle('hidden', audioUnlocked);
+  } catch {
+    prompt.textContent = 'Sound unavailable · tap to retry';
   }
+  if (playerReady && player && state.currentSong && state.isPlaying) player.playVideo();
 }
 
-// Show overlay after 1 second — operator taps once before guests arrive
-setTimeout(() => {
-  if (!audioUnlocked) document.getElementById('activate-overlay').classList.remove('hidden');
-}, 1000);
+function playReaction(emoji) {
+  if (!audioUnlocked || !emojiSounds[emoji]) return;
+  emojiSounds[emoji]();
+}
 
 document.addEventListener('click',      unlockAudio, { capture: true });
 document.addEventListener('touchstart', unlockAudio, { capture: true });
@@ -414,7 +139,7 @@ function sfxApplause() {
   const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 2800; f.Q.value = 1.5;
   const g = ctx.createGain(); g.gain.setValueAtTime(0.7, ctx.currentTime);
   g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + dur);
-  src.connect(f); f.connect(g); g.connect(ctx.destination); src.start();
+  src.connect(f); f.connect(g); g.connect(reactionBus); src.start();
 }
 function sfxLaughing() {
   const ctx = getCtx();
@@ -426,7 +151,7 @@ function sfxLaughing() {
     osc.frequency.linearRampToValueAtTime(240, t + 0.15);
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.28, t + 0.03);
     g.gain.exponentialRampToValueAtTime(0.001, t + 0.17);
-    osc.connect(g); g.connect(ctx.destination); osc.start(t); osc.stop(t + 0.2);
+    osc.connect(g); g.connect(reactionBus); osc.start(t); osc.stop(t + 0.2);
   }
 }
 function sfxKiss() {
@@ -439,7 +164,7 @@ function sfxKiss() {
     osc.frequency.exponentialRampToValueAtTime(380, t + 0.09);
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.35, t + 0.01);
     g.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
-    osc.connect(g); g.connect(ctx.destination); osc.start(t); osc.stop(t + 0.15);
+    osc.connect(g); g.connect(reactionBus); osc.start(t); osc.stop(t + 0.15);
   });
 }
 function sfxCheering() {
@@ -449,7 +174,7 @@ function sfxCheering() {
     const osc = ctx.createOscillator(), g = ctx.createGain();
     osc.type = 'triangle'; osc.frequency.value = freq;
     g.gain.setValueAtTime(0.28, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.28);
-    osc.connect(g); g.connect(ctx.destination); osc.start(t); osc.stop(t + 0.3);
+    osc.connect(g); g.connect(reactionBus); osc.start(t); osc.stop(t + 0.3);
   });
   const buf = ctx.createBuffer(1, ctx.sampleRate * 1.2, ctx.sampleRate);
   const d = buf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -457,7 +182,7 @@ function sfxCheering() {
   const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 1500; f.Q.value = 2;
   const ng = ctx.createGain(); ng.gain.setValueAtTime(0.12, ctx.currentTime);
   ng.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 1.2);
-  ns.connect(f); f.connect(ng); ng.connect(ctx.destination); ns.start();
+  ns.connect(f); f.connect(ng); ng.connect(reactionBus); ns.start();
 }
 function sfxFire() {
   const ctx = getCtx();
@@ -467,7 +192,7 @@ function sfxFire() {
   const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 280;
   const g = ctx.createGain(); g.gain.setValueAtTime(0.45, ctx.currentTime);
   g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.7);
-  src.connect(f); f.connect(g); g.connect(ctx.destination); src.start();
+  src.connect(f); f.connect(g); g.connect(reactionBus); src.start();
 }
 const emojiSounds = { '👏': sfxApplause, '😂': sfxLaughing, '❤️': sfxKiss, '⭐': sfxCheering, '🔥': sfxFire };
 
@@ -476,16 +201,18 @@ const emojiSounds = { '👏': sfxApplause, '😂': sfxLaughing, '❤️': sfxKis
 // ─────────────────────────────────────────────────────────
 function showEmojiPop(emoji, count = 7) {
   const layer = document.getElementById('emoji-layer');
+  const kind = { '👏':'clap', '❤️':'love', '🔥':'fire', '😂':'laugh', '⭐':'star' }[emoji];
+  if (!kind) return;
   for (let i = 0; i < count; i++) {
     setTimeout(() => {
       const el = document.createElement('span');
-      el.className = 'emoji-burst';
+      el.className = 'emoji-burst ' + kind;
       el.textContent = emoji;
-      el.style.fontSize = (52 + Math.random() * 76) + 'px';
-      el.style.left = (6 + Math.random() * 88) + '%';
-      el.style.top = (10 + Math.random() * 78) + '%';
-      el.style.animationDuration = (1.2 + Math.random() * 0.55) + 's';
-      el.style.animationDelay = (Math.random() * 0.25) + 's';
+      el.style.setProperty('--drift', (Math.random()*8-4)+'vw');
+      el.style.left = ((i%2 ? 82 : 3) + Math.random()*11) + '%';
+      el.style.top = (34 + Math.random()*30) + '%';
+      el.style.fontSize = (5 + Math.random()*4) + 'vmin';
+      if (layer.childElementCount >= 32) layer.firstElementChild.remove();
       layer.appendChild(el);
       setTimeout(() => el.remove(), 2400);
     }, i * 110);
@@ -515,23 +242,34 @@ window.onYouTubeIframeAPIReady = function () {
     events: {
       onReady: () => {
         playerReady = true;
+        if (state.currentSong) syncPlayer();
         applyVolume();
       },
       onStateChange: (e) => {
         const S = YT.PlayerState;
-        if (e.data === S.ENDED)   { socket.emit('song-ended'); stopTick(); }
+        if (!state.currentSong) return;
+        if (e.data === S.ENDED && e.target.getPlayerState() === S.ENDED) {
+          stopTick();
+          state.remaining = 0;
+          updateNextUp();
+          socket.emit('song-ended', { songId: state.currentSong.id });
+        }
         if (e.data === S.PLAYING) { startTick(); }
         if (e.data === S.PAUSED || e.data === S.BUFFERING) { stopTick(); }
         // CUED fires when browser policy held the video back — retry play from state-change context
         if (e.data === S.CUED && state.currentSong && state.isPlaying) {
-          setTimeout(() => { try { player.playVideo(); } catch (_) {} }, 150);
+          const id = state.currentSong.id;
+          setTimeout(() => {
+            if (state.currentSong?.id === id && state.isPlaying) player.playVideo();
+          }, 150);
         }
       },
+      onAutoplayBlocked: () => showToast('▶', 'Press play on the remote or interact with the TV to resume.'),
       onError: (e) => {
-        if ([2, 5, 100, 101, 150].includes(e.data)) {
-          console.warn('[YT] Unplayable video, skipping. Error:', e.data);
-          setTimeout(() => socket.emit('next-song'), 1500);
-        }
+        if (!state.currentSong) return;
+        console.warn('[YT] Playback error', e.data);
+        stopTick();
+        socket.emit('song-error', { songId: state.currentSong.id });
       },
     },
   });
@@ -543,9 +281,16 @@ window.onYouTubeIframeAPIReady = function () {
   document.head.appendChild(s);
 })();
 
-function loadVideo(videoId) {
-  if (!playerReady) { setTimeout(() => loadVideo(videoId), 300); return; }
-  player.loadVideoById(videoId);
+function syncPlayer() {
+  stopTick();
+  if (!playerReady) return; // onReady reads the latest state, never a stale retry.
+  if (!state.currentSong) {
+    player.stopVideo();
+    return;
+  }
+  const start = state.currentTime || 0;
+  if (state.isPlaying) player.loadVideoById(state.currentSong.videoId, start);
+  else player.cueVideoById(state.currentSong.videoId, start);
   applyVolume();
 }
 
@@ -562,13 +307,21 @@ function applyVolume() {
 
 function startTick() {
   stopTick();
-  tickInterval = setInterval(() => {
+  const tick = () => {
     if (!playerReady || !player) return;
+    if (!state.currentSong) return;
+    const duration = player.getDuration();
+    const currentTime = player.getCurrentTime();
+    state.remaining = duration ? duration - currentTime : Infinity;
+    updateNextUp();
+    if (!socket.connected) return;
     socket.emit('time-update', {
-      currentTime: player.getCurrentTime?.() || 0,
-      duration: player.getDuration?.() || 0,
+      songId: state.currentSong.id,
+      currentTime, duration,
     });
-  }, 800);
+  };
+  tick();
+  tickInterval = setInterval(tick, 500);
 }
 function stopTick() {
   if (tickInterval) { clearInterval(tickInterval); tickInterval = null; }
@@ -595,8 +348,8 @@ function makeQR(container, size) {
 // ─────────────────────────────────────────────────────────
 let state = {
   currentSong: null, isPlaying: false, queue: [],
-  volume: 80, theme: 'neon',
-  showPlaylist: true, showQR: true, showRoomCode: true,
+  volume: 80,
+  showPlaylist: false, showQR: true, showRoomCode: true,
   showSongDetails: true, isMuted: false,
 };
 let roomCode = null;
@@ -612,6 +365,9 @@ const nextUp       = document.getElementById('next-up');
 const cornerBadge  = document.getElementById('corner-badge');
 const cornerCode   = document.getElementById('corner-code');
 const cornerQr     = document.getElementById('corner-qr');
+document.addEventListener('error', event => {
+  if (event.target.matches?.('.q-thumb') && !event.target.src.endsWith('/mic.svg')) event.target.src = '/mic.svg';
+}, true);
 const queueSidebar = document.getElementById('queue-sidebar');
 const queueList    = document.getElementById('queue-list');
 const scoreOverlay = document.getElementById('score-overlay');
@@ -629,7 +385,11 @@ function updateCornerBadge() {
 
 function applyState(s) {
   state = { ...state, ...s };
-  applyTheme(state.theme);
+  document.body.classList.toggle('playing', !!state.currentSong);
+  state.remaining = s.duration ? s.duration - s.currentTime : Infinity;
+
+  displayMode(state.displayMode);
+  revealControls();
   updateCornerBadge();
 
   if (state.currentSong) {
@@ -643,8 +403,8 @@ function applyState(s) {
     playerWrap.style.zIndex   = '-1';
     songInfo.classList.remove('hidden');
     if (roomCode) {
-      idleScreen.style.display = 'none';
-      noSong.style.display     = 'flex';
+      idleScreen.style.display = '';
+      noSong.style.display = '';
     }
   }
   updateNextUp();
@@ -653,7 +413,7 @@ function applyState(s) {
 }
 
 function applySongDetails(show) {
-  songInfo.classList.toggle('hidden', !show);
+  songInfo.classList.toggle('hidden', !show && state.displayMode !== 'cinema');
 }
 
 function applySidebar(open) {
@@ -662,13 +422,35 @@ function applySidebar(open) {
   updateNextUp();
 }
 
+function displayMode(mode) {
+  state.displayMode = mode;
+  applySongDetails(state.showSongDetails);
+  document.body.dataset.mode = state.currentSong ? mode : 'standard';
+  updateNextUp();
+}
+
+
+const track = document.getElementById('next-track');
+const nextTitle = document.getElementById('next-title');
+const nextSinger = document.getElementById('next-singer');
+function fitTitle() {
+  const overflow = nextTitle.scrollWidth - track.clientWidth;
+  nextTitle.style.setProperty('--travel', -overflow + 'px');
+  nextTitle.style.setProperty('--speed', Math.min(22, Math.max(6, overflow / 75 + 3)) + 's');
+  nextTitle.classList.toggle('scroll', overflow > 1);
+}
+new ResizeObserver(fitTitle).observe(track);
 function updateNextUp() {
-  const show = state.queue.length > 0 && !state.showPlaylist && state.currentSong;
-  nextUp.classList.toggle('show', !!show);
-  if (show) {
-    document.getElementById('next-thumb').src = state.queue[0].thumbnail;
-    document.getElementById('next-title').textContent = state.queue[0].title;
-    document.getElementById('next-singer').textContent = state.queue[0].singerName;
+  const song = state.queue[0];
+  const visible = !!(song && state.currentSong && state.remaining > 0 && state.remaining <= 25);
+  nextUp.classList.toggle('show', visible);
+  document.body.classList.toggle('announcing', visible);
+  if (!visible) return;
+  if (nextTitle.textContent !== song.title || nextSinger.textContent !== song.singerName) {
+    nextTitle.classList.remove('scroll');
+    nextTitle.textContent = song.title;
+    nextSinger.textContent = song.singerName;
+    fitTitle();
   }
 }
 
@@ -683,12 +465,11 @@ function updateQueue() {
       <img class="q-thumb" src="${esc(s.thumbnail)}" alt="" loading="lazy">
       <div class="q-texts">
         <div class="q-title">${esc(s.title)}</div>
-        <div class="q-singer">🎤 ${esc(s.singerName)}</div>
+        <div class="q-singer">${esc(s.singerName)}</div>
       </div>
     </div>`).join('');
 }
 
-function applyTheme(t) { document.body.className = `theme-${t}`; }
 
 function esc(s) {
   return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;')
@@ -709,6 +490,7 @@ function showToast(emoji, name) {
   const el = document.createElement('div');
   el.className = 'toast-item';
   el.innerHTML = `${emoji} <span class="toast-name">${esc(name)}</span>`;
+  if (emojiToast.childElementCount >= 2) emojiToast.firstElementChild.remove();
   emojiToast.appendChild(el);
   setTimeout(() => el.remove(), 2900);
 }
@@ -717,9 +499,60 @@ function showToast(emoji, name) {
 // Socket
 // ─────────────────────────────────────────────────────────
 const socket = io();
-socket.emit('create-room');
+socket.on('display-mode', ({ mode }) => displayMode(mode));
+let session;
+// A newly opened tab may inherit its opener's storage. Only reclaim on reload.
+if (performance.getEntriesByType('navigation')[0]?.type === 'reload') {
+  try { session = JSON.parse(sessionStorage.getItem('cyberktv-tv')); } catch {}
+}
+if (!session) {
+  try {
+    const previous = JSON.parse(localStorage.getItem('cyberktv-previous'));
+    if (previous) session = { ...previous, previous: true };
+  } catch {}
+}
+const hostPanel = document.getElementById('host-panel');
+const pinOutput = document.getElementById('host-code');
+const unlock = document.getElementById('unlock');
+let hideTimer, pinTimer;
+function revealControls() {
+  hostPanel.classList.remove('quiet');
+  clearTimeout(hideTimer);
+  if (state.currentSong && !pinOutput.value) hideTimer = setTimeout(() => hostPanel.classList.add('quiet'), 2400);
+}
+function clearPin() {
+  pinOutput.value = '';
+  unlock.hidden = true;
+  revealControls();
+}
+document.getElementById('get-pin').onclick = () => socket.emit('host-pin');
+window.addEventListener('keydown', e => {
+  if (e.key.toLowerCase() === 'h' && !e.repeat) socket.emit('host-pin');
+});
+window.addEventListener('pointermove', revealControls);
+socket.on('host-pin', pin => {
+  clearTimeout(pinTimer);
+  pinOutput.value = pin;
+  unlock.hidden = false;
+  revealControls();
+  pinTimer = setTimeout(clearPin, 60000);
+});
+unlock.onclick = () => socket.emit('tv-unlock');
+socket.on('host-paired', clearPin);
+socket.on('room-closed', () => {
+  session = null;
+  clearPin();
+  try { sessionStorage.removeItem('cyberktv-tv'); localStorage.removeItem('cyberktv-previous'); } catch {}
+  location.reload();
+});
+socket.on('connect', () => socket.emit('create-room', session || {}));
+socket.on('disconnect', () => showToast('📡', 'TV disconnected. Reconnecting…'));
+socket.on('playback-error', ({ title }) => showToast('⚠️', 'Unable to play. Skipping ' + title));
 
-socket.on('room-created', ({ roomCode: code, lanIP, port, publicUrl }) => {
+socket.on('room-created', ({ roomCode: code, token, resumed, advancing, state: snapshot, count, lanIP, port, publicUrl }) => {
+  session = { code, token };
+  try { localStorage.setItem('cyberktv-previous', JSON.stringify(session)); } catch {}
+  try { sessionStorage.setItem('cyberktv-tv', JSON.stringify(session)); } catch {}
   roomCode = code;
   document.getElementById('room-code-big').textContent = code;
   cornerCode.textContent = code;
@@ -727,17 +560,30 @@ socket.on('room-created', ({ roomCode: code, lanIP, port, publicUrl }) => {
   joinUrl = `${base}/mobile.html?room=${code}`;
   const displayHost = publicUrl ? publicUrl.replace(/^https?:\/\//, '') : `${lanIP || location.hostname}:${port}`;
   document.getElementById('join-url-hint').textContent = `${displayHost}/mobile.html`;
-  makeQR(document.getElementById('qr-idle'), 160);
+  makeQR(document.getElementById('qr-idle'), 360);
   makeQR(cornerQr, 68);
   cornerQrBuilt = true;
+  updateCount({ count });
+  if (resumed || state.currentSong) {
+    applyState(snapshot);
+    if (!advancing) syncPlayer();
+  }
+  if (!resumed || (!snapshot.currentSong && !snapshot.recent.length)) {
+    idleScreen.style.display = '';
+    noSong.style.display = '';
+  }
   updateCornerBadge();
 });
 
 socket.on('state-update', (s) => {
-  const prevId = state.currentSong?.videoId;
+  const prevId = state.currentSong?.id;
+  state.remaining = Infinity;
+  document.body.dataset.mode = 'standard';
+  void songInfo.offsetWidth; // restart the cinema title fade for each request
   applyState(s);
-  if (s.currentSong && s.currentSong.videoId !== prevId) {
-    loadVideo(s.currentSong.videoId);
+  if (s.currentSong?.id !== prevId) {
+    scoreOverlay.classList.remove('show');
+    syncPlayer();
   }
 });
 
@@ -754,12 +600,15 @@ socket.on('playback-update', ({ isPlaying }) => {
 });
 
 socket.on('do-seek', ({ time }) => {
+  state.currentTime = time;
+  const total = playerReady && player.getDuration();
+  state.remaining = total ? total - time : Infinity;
+  updateNextUp();
   if (playerReady) player.seekTo(time, true);
 });
 
 socket.on('volume-sync', ({ volume }) => { state.volume = volume; applyVolume(); });
 socket.on('mute-sync',   ({ muted })  => { state.isMuted = muted; applyVolume(); });
-socket.on('theme-changed', ({ theme }) => applyTheme(theme));
 
 socket.on('playlist-visibility', ({ show }) => {
   state.showPlaylist = show; applySidebar(show);
@@ -780,7 +629,7 @@ socket.on('current-singer-update', ({ singerName: n }) => {
 
 socket.on('emoji-reaction', ({ emoji, name }) => {
   showEmojiPop(emoji);
-  if (audioUnlocked && emojiSounds[emoji]) emojiSounds[emoji]();
+  playReaction(emoji);
   showToast(emoji, name);
 });
 
@@ -797,18 +646,20 @@ socket.on('song-added', ({ title, singerName }) => {
   card.className = 'sa-card';
   card.innerHTML = `
     <div class="sa-texts">
-      <div class="sa-label">🎵 Added to queue</div>
+      <div class="sa-label">Added to queue</div>
       <div class="sa-title">${esc(title)}</div>
-      <div class="sa-singer">🎤 ${esc(singerName)}</div>
+      <div class="sa-singer">${esc(singerName)}</div>
     </div>`;
   banner.appendChild(card);
   setTimeout(() => { if (banner.contains(card)) card.remove(); }, 4500);
 });
 
-socket.on('client-count', ({ count }) => {
+socket.on('client-count', updateCount);
+function updateCount({ count }) {
+  document.getElementById('online').textContent = count === 1 ? '1 guest connected' : count + ' guests connected';
   document.getElementById('client-count-text').textContent =
     count === 1 ? '1 guest online' : `${count} guests online`;
-});
+}
 </script>
 </body>
 </html>

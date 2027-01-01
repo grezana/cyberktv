@@ -49,6 +49,26 @@ try {
 
 // In-memory room store
 const rooms = new Map();
+const party = require('./party');
+const { openStore, TTL } = require('./sessions');
+const store = openStore(rooms, require.main === module
+  ? path.join(process.env.CYBERKTV_DATA || path.join(__dirname, '.sessions'), 'rooms.json') : null);
+
+function closeRoom(room) {
+  clearTimeout(room.advanceTimer);
+  clearTimeout(room.cleanup);
+  rooms.delete(room.code);
+  io.to(room.code).emit('room-closed');
+  for (const client of io.sockets.sockets.values()) {
+    if (client.rooms.has(room.code)) client.resetRoom();
+  }
+  store.flush();
+}
+function expireLater(room) {
+  clearTimeout(room.cleanup);
+  room.cleanup = setTimeout(() => closeRoom(room), Math.max(0, room.expires-Date.now())).unref();
+}
+for (const room of rooms.values()) expireLater(room);
 
 function generateCode() {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -64,13 +84,15 @@ function newRoom(code) {
     code,
     tvSocketId: null,
     queue: [],
+    ...party.defaults(),
+    recent: [],
+    displayMode: 'standard',
     currentSong: null,
     isPlaying: false,
     currentTime: 0,
     duration: 0,
     volume: 80,
-    theme: 'neon',
-    showPlaylist: true,
+    showPlaylist: false,
     showQR: true,
     showRoomCode: true,
     showSongDetails: true,
@@ -83,12 +105,13 @@ function publicState(room) {
   return {
     roomCode: room.code,
     queue: room.queue,
+    recent: room.recent,
+    displayMode: room.displayMode,
     currentSong: room.currentSong,
     isPlaying: room.isPlaying,
     currentTime: room.currentTime,
     duration: room.duration,
     volume: room.volume,
-    theme: room.theme,
     showPlaylist: room.showPlaylist,
     showQR: room.showQR,
     showRoomCode: room.showRoomCode,
@@ -113,26 +136,100 @@ function extractVideoId(input) {
   return null;
 }
 
+const short = (v, n = 256) => typeof v === 'string' && v.length <= n;
+const seconds = v => Number.isFinite(v) && v >= 0 && v <= 604800;
+const songRef = p => short(p.songId);
+const checks = new Map(Object.entries({
+  'join-room': p => short(p.code, 16) && short(p.name ?? ''),
+  'search-songs': p => short(p.query) && short(p.language ?? '', 32) && p.query.trim() && Number.isSafeInteger(p.requestId),
+  'get-video-info': p => short(p.url, 4096),
+  'add-song': p => short(p.videoId, 11) && /^[\w-]{11}$/.test(p.videoId)
+    && short(p.title ?? '', 512) && short(p.singerName ?? '') && short(p.channel ?? '')
+    && short(p.duration ?? '', 32) && short(p.thumbnail ?? '', 2048),
+  'set-display-mode': p => ['standard', 'cinema', 'clean'].includes(p.mode),
+  'place-song': p => songRef(p) && (p.beforeId === null || short(p.beforeId)),
+  'move-song': p => songRef(p) && [-1, 1].includes(p.delta),
+  'remove-song': songRef,
+  'update-singer': p => songRef(p) && short(p.singerName),
+  'seek': p => songRef(p) && seconds(p.time),
+  'volume-change': p => Number.isFinite(p.volume),
+  'emoji-reaction': p => ['👏','❤️','🔥','😂','⭐'].includes(p.emoji),
+  'time-update': p => songRef(p) && seconds(p.currentTime) && seconds(p.duration),
+  'next-song': songRef,
+  'song-ended': songRef,
+  'song-error': songRef,
+}));
+
+function validate(socket, [event, data, ack], next) {
+  const check = checks.get(event);
+  if (!check || (data && typeof data === 'object' && check(data))) return next();
+  const error = 'Invalid request. Check your input.';
+  if (typeof ack === 'function') ack({ error });
+  else socket.emit('request-error', { error, event });
+}
+
 io.on('connection', (socket) => {
   let roomCode = null;
   let userName = 'Guest';
   let isTV = false;
 
-  // ── TV: Create room ───────────────────────────────────────────
-  socket.on('create-room', () => {
-    const code = generateCode();
-    const room = newRoom(code);
+  socket.use((packet, next) => validate(socket, packet, next));
+
+  const { publish, admit, refreshQueue } = party.install(io, socket, () => rooms.get(roomCode), closeRoom);
+  socket.onAny(event => {
+    if (event !== 'time-update' && event !== 'search-songs' && event !== 'emoji-reaction') store.save();
+  });
+  socket.resetRoom = () => {
+    socket.leave(roomCode);
+    roomCode = null;
+    socket.data.member = null;
+    isTV = false;
+  };
+
+  function leaveGuest() {
+    const room = rooms.get(roomCode);
+    if (!roomCode || isTV) return;
+    socket.leave(roomCode);
+    if (room) {
+      if (socket.data.member) delete socket.data.member.socketId;
+      socket.data.member = null;
+      publish(room);
+      room.clientCount = Math.max(0, room.clientCount - 1);
+      io.to(roomCode).emit('client-count', { count: room.clientCount });
+      io.to(room.tvSocketId).emit('client-left', { name: userName });
+    }
+    roomCode = null;
+  }
+
+  socket.leaveParty = leaveGuest;
+
+  socket.on('create-room', session => {
+    if (roomCode) return;
+    let room = rooms.get(session?.code);
+    if (session?.previous && room?.tvSocketId) room = null;
+    const resumed = !!room && room.token === session?.token;
+    if (resumed) {
+      clearTimeout(room.cleanup);
+      const old = io.sockets.sockets.get(room.tvSocketId);
+      room.tvSocketId = socket.id;
+      old?.disconnect(true);
+    } else {
+      room = newRoom(generateCode());
+      room.token = uuidv4();
+      rooms.set(room.code, room);
+    }
     room.tvSocketId = socket.id;
-    rooms.set(code, room);
-    roomCode = code;
+    roomCode = room.code;
+    if (room.ending && !room.advanceTimer) advanceQueue(roomCode, room.ending);
     isTV = true;
-    socket.join(code);
-    socket.emit('room-created', { roomCode: code, lanIP: LAN_IP, port: PORT, publicUrl: PUBLIC_URL });
-    console.log(`[${code}] Room created`);
+    socket.join(roomCode);
+    socket.emit('room-created', { roomCode, token: room.token, resumed,
+      state: publicState(room), count: room.clientCount, advancing: !!room.advanceTimer,
+      lanIP: LAN_IP, port: PORT, publicUrl: PUBLIC_URL });
   });
 
-  // ── Mobile: Join room ─────────────────────────────────────────
-  socket.on('join-room', ({ code, name }) => {
+  socket.on('join-room', ({ code, name, ticket }) => {
+    if (isTV) return;
     const upper = (code || '').toUpperCase().trim();
     const room = rooms.get(upper);
     if (!room) {
@@ -140,26 +237,37 @@ io.on('connection', (socket) => {
       return;
     }
     const isRejoin = roomCode === upper; // same socket already counted — sync button or re-emit
+    const displayName = (name || 'Guest').trim().slice(0, 20) || 'Guest';
+    if (!isRejoin) {
+      leaveGuest();
+      if (!admit(room, ticket, displayName)) {
+        socket.emit('join-error', { message: 'Room locked or access removed. Ask the host.' });
+        return;
+      }
+    }
     roomCode = upper;
-    userName = (name || 'Guest').trim().slice(0, 20) || 'Guest';
+    userName = displayName;
+    socket.data.member.name = userName;
     isTV = false;
     socket.join(roomCode);
-    if (!isRejoin) room.clientCount = (room.clientCount || 0) + 1;
-    socket.emit('room-joined', { state: publicState(room), lanIP: LAN_IP, port: PORT, publicUrl: PUBLIC_URL });
-    io.to(room.tvSocketId).emit('client-joined', { name: userName });
-    io.to(roomCode).emit('client-count', { count: room.clientCount });
+    if (!isRejoin) room.clientCount++;
+    socket.emit('room-joined', { ticket: socket.data.member.token, state: publicState(room), lanIP: LAN_IP, port: PORT, publicUrl: PUBLIC_URL });
+    publish(room);
+    if (!isRejoin) io.to(room.tvSocketId).emit('client-joined', { name: userName });
+    if (!isRejoin) io.to(roomCode).emit('client-count', { count: room.clientCount });
     console.log(`[${roomCode}] ${userName} ${isRejoin ? 're-synced' : 'joined'} (${room.clientCount} guests)`);
   });
 
   // ── Search songs ──────────────────────────────────────────────
-  socket.on('search-songs', async ({ query }) => {
+  socket.on('search-songs', async ({ query, requestId, language }) => {
     if (!YouTube) {
-      socket.emit('search-results', { results: [], error: 'Search unavailable on this server. Paste a YouTube URL below.' });
+      socket.emit('search-results', { requestId, results: [], error: 'Search unavailable on this server. Paste a YouTube URL below.' });
       return;
     }
     try {
-      const results = await YouTube.search(`${query} karaoke`, { limit: 12, type: 'video' });
+      const results = await YouTube.search([query, language, 'karaoke'].filter(Boolean).join(' '), { limit: 12, type: 'video' });
       socket.emit('search-results', {
+        requestId,
         results: results.map(v => ({
           videoId: v.id,
           title: v.title,
@@ -170,7 +278,7 @@ io.on('connection', (socket) => {
       });
     } catch (e) {
       console.error('Search error:', e.message);
-      socket.emit('search-results', { results: [], error: 'Search failed. Try pasting a YouTube URL instead.' });
+      socket.emit('search-results', { requestId, results: [], error: 'Search failed. Try pasting a YouTube URL instead.' });
     }
   });
 
@@ -198,18 +306,21 @@ io.on('connection', (socket) => {
   });
 
   // ── Add song to queue ─────────────────────────────────────────
-  socket.on('add-song', ({ videoId, title, thumbnail, singerName, duration, channel }) => {
+  socket.on('add-song', ({ videoId, title, thumbnail, singerName, duration, channel }, ack) => {
+    const reply = data => { if (typeof ack === 'function') ack(data); };
     const room = rooms.get(roomCode);
-    if (!room) return;
+    if (!room) return reply({ error: 'Rejoin the room before adding songs.' });
+
     const song = {
       id: uuidv4(),
       videoId,
       title: title || 'Unknown Title',
-      thumbnail: thumbnail || `https://img.youtube.com/vi/${videoId}/mqdefault.jpg`,
+      thumbnail: /^https:\/\/(?:[\w-]+\.)?(?:ytimg|youtube)\.com\//i.test(thumbnail) ? thumbnail : `https://img.youtube.com/vi/${videoId}/mqdefault.jpg`,
       singerName: (singerName || userName).trim() || 'Guest',
       duration: duration || '',
       channel: channel || '',
       addedBy: userName,
+      owner: socket.data.member?.id,
     };
     if (!room.currentSong) {
       room.currentSong = song;
@@ -219,24 +330,48 @@ io.on('connection', (socket) => {
       io.to(roomCode).emit('state-update', publicState(room));
     } else {
       room.queue.push(song);
-      io.to(roomCode).emit('queue-update', { queue: room.queue });
+      refreshQueue(room);
     }
-    // Notify everyone (especially TV) that a song was just added
+    reply({ id: song.id });
     io.to(room.tvSocketId).emit('song-added', { title: song.title, singerName: song.singerName });
   });
 
-  socket.on('reorder-queue', ({ queue }) => {
+  // Move relative to an existing entry so a drag never replaces concurrent edits.
+  socket.on('place-song', ({ songId, beforeId }) => {
+    const room = rooms.get(roomCode);
+    if (!room || songId === beforeId) return;
+    const q = room.queue;
+    const from = q.findIndex(s => s.id === songId);
+    if (from < 0 || (beforeId !== null && !q.some(s => s.id === beforeId))) return;
+    const [song] = q.splice(from, 1);
+    q.splice(beforeId === null ? q.length : q.findIndex(s => s.id === beforeId), 0, song);
+    io.to(roomCode).emit('queue-update', { queue: q });
+  });
+
+  socket.on('set-display-mode', ({ mode }) => {
     const room = rooms.get(roomCode);
     if (!room) return;
-    room.queue = queue;
-    io.to(roomCode).emit('queue-update', { queue: room.queue });
+    room.displayMode = mode;
+    io.to(roomCode).emit('display-mode', { mode });
+  });
+
+  socket.on('move-song', ({ songId, delta }) => {
+    const room = rooms.get(roomCode);
+    if (!room) return;
+    const q = room.queue;
+    const i = q.findIndex(song => song.id === songId);
+    const j = i + delta;
+    if (i < 0 || !q[j]) return;
+    [q[i], q[j]] = [q[j], q[i]];
+
+    refreshQueue(room);
   });
 
   socket.on('remove-song', ({ songId }) => {
     const room = rooms.get(roomCode);
     if (!room) return;
     room.queue = room.queue.filter(s => s.id !== songId);
-    io.to(roomCode).emit('queue-update', { queue: room.queue });
+    refreshQueue(room);
   });
 
   socket.on('update-singer', ({ songId, singerName }) => {
@@ -245,10 +380,11 @@ io.on('connection', (socket) => {
     const song = room.queue.find(s => s.id === songId);
     if (song) {
       song.singerName = (singerName || '').trim() || 'Guest';
-      io.to(roomCode).emit('queue-update', { queue: room.queue });
+      refreshQueue(room);
     }
     if (room.currentSong && room.currentSong.id === songId) {
       room.currentSong.singerName = (singerName || '').trim() || 'Guest';
+      if (room.fair) refreshQueue(room);
       io.to(roomCode).emit('current-singer-update', { singerName: room.currentSong.singerName });
     }
   });
@@ -256,19 +392,20 @@ io.on('connection', (socket) => {
   // ── Playback controls ─────────────────────────────────────────
   socket.on('play-pause', () => {
     const room = rooms.get(roomCode);
-    if (!room || !room.currentSong) return;
+    if (!room || !room.currentSong || room.advanceTimer) return;
     room.isPlaying = !room.isPlaying;
     io.to(roomCode).emit('playback-update', { isPlaying: room.isPlaying });
   });
 
-  socket.on('next-song', () => advanceQueue(roomCode));
+  socket.on('next-song', ({ songId }) => advanceQueue(roomCode, songId));
 
-  socket.on('seek', ({ time }) => {
+  socket.on('seek', ({ time, songId }) => {
     const room = rooms.get(roomCode);
-    if (!room) return;
+    if (room?.currentSong?.id !== songId || room.advanceTimer) return;
+    time = Math.min(time, room.duration || time);
     room.currentTime = time;
     io.to(room.tvSocketId).emit('do-seek', { time });
-    socket.to(roomCode).emit('time-update', { currentTime: time, duration: room.duration });
+    io.to(roomCode).emit('time-update', { currentTime: time, duration: room.duration });
   });
 
   socket.on('volume-change', ({ volume }) => {
@@ -276,14 +413,6 @@ io.on('connection', (socket) => {
     if (!room) return;
     room.volume = Math.max(0, Math.min(100, Math.round(volume)));
     io.to(roomCode).emit('volume-sync', { volume: room.volume });
-  });
-
-  socket.on('set-theme', ({ theme }) => {
-    const room = rooms.get(roomCode);
-    if (!room) return;
-    if (!['neon', 'ktv', 'glass', 'retro'].includes(theme)) return;
-    room.theme = theme;
-    io.to(roomCode).emit('theme-changed', { theme });
   });
 
   socket.on('emoji-reaction', ({ emoji }) => {
@@ -325,25 +454,35 @@ io.on('connection', (socket) => {
   });
 
   socket.on('quit-room', () => {
-    if (roomCode) socket.leave(roomCode);
-    roomCode = null;
+    if (isTV) return;
+    leaveGuest();
     socket.emit('quit-confirmed');
   });
 
   // TV reports time progress to mobile clients
-  socket.on('time-update', ({ currentTime, duration }) => {
+  socket.on('time-update', ({ songId, currentTime, duration }) => {
     const room = rooms.get(roomCode);
     if (!room || !isTV) return;
+    if (room.currentSong?.id !== songId || room.advanceTimer) return;
+    if (room.currentTime === 0 && currentTime > 0) store.save();
     room.currentTime = currentTime;
     room.duration = duration;
     socket.to(roomCode).emit('time-update', { currentTime, duration });
   });
 
   // TV reports song finished
-  socket.on('song-ended', () => {
+  socket.on('song-ended', ({ songId }) => finish(songId, false));
+  socket.on('song-error', ({ songId }) => finish(songId, true));
+
+  function finish(songId, failed) {
     const room = rooms.get(roomCode);
-    if (!room || !isTV) return;
-    if (room.currentSong) {
+    if (!isTV || room?.currentSong?.id !== songId || room.advanceTimer) return;
+    if (failed) {
+      room.failedId = songId;
+      io.to(roomCode).emit('playback-error', { title: room.currentSong.title });
+    } else {
+      party.record(room);
+      publish(room);
       const score = Math.floor(Math.random() * 25) + 75;
       const stars = score >= 95 ? 5 : score >= 88 ? 4 : score >= 80 ? 3 : score >= 75 ? 2 : 1;
       io.to(roomCode).emit('score-reveal', {
@@ -353,37 +492,39 @@ io.on('connection', (socket) => {
         stars,
       });
     }
-    setTimeout(() => advanceQueue(roomCode), 4500);
-  });
+    room.ending = songId;
+    room.advanceTimer = setTimeout(() => advanceQueue(room.code, songId), failed ? 1500 : 4500);
+  }
 
   socket.on('disconnect', () => {
-    if (roomCode && isTV) {
-      setTimeout(() => {
-        const room = rooms.get(roomCode);
-        if (room && room.tvSocketId === socket.id) {
-          rooms.delete(roomCode);
-          console.log(`[${roomCode}] Room cleaned up (TV disconnected)`);
-        }
-      }, 30000);
-    } else if (roomCode && !isTV) {
-      const room = rooms.get(roomCode);
-      if (room) {
-        room.clientCount = Math.max(0, (room.clientCount || 1) - 1);
-        io.to(roomCode).emit('client-count', { count: room.clientCount });
-        io.to(room.tvSocketId).emit('client-left', { name: userName });
-        console.log(`[${roomCode}] ${userName} left (${room.clientCount} guests)`);
-      }
-    }
+    if (!isTV) return leaveGuest();
+    const room = rooms.get(roomCode);
+    if (room?.tvSocketId !== socket.id) return;
+    room.tvSocketId = null;
+    delete room.pair;
+    room.expires = Date.now() + TTL;
+    expireLater(room);
+    store.save();
   });
 
-  function advanceQueue(code) {
+  function advanceQueue(code, songId) {
     const room = rooms.get(code);
-    if (!room) return;
+    if (room?.currentSong?.id !== songId) return;
+    clearTimeout(room.advanceTimer);
+    room.advanceTimer = null;
+    room.ending = null;
+    store.save();
+    if (room.failedId !== songId) {
+      const song = room.currentSong;
+      room.recent = [song, ...room.recent.filter(s => s.videoId !== song.videoId)].slice(0, 30);
+    }
+    room.failedId = null;
+    room.currentTime = room.duration = 0;
+
     if (room.queue.length > 0) {
       room.currentSong = room.queue.shift();
+      party.rotate(room);
       room.isPlaying = true;
-      room.currentTime = 0;
-      room.duration = 0;
     } else {
       room.currentSong = null;
       room.isPlaying = false;
@@ -393,9 +534,11 @@ io.on('connection', (socket) => {
 });
 
 const PORT = process.env.PORT || 3000;
-server.listen(PORT, () => {
+module.exports = { server, io };
+if (require.main === module) server.listen(PORT, process.env.CYBERKTV_HOST || undefined, () => {
+  const port = server.address().port;
   console.log(`\n🎤  CyberKTV is live!`);
-  console.log(`    TV screen : http://localhost:${PORT}/tv.html`);
-  console.log(`    Mobile    : http://${LAN_IP}:${PORT}/mobile.html`);
+  console.log(`    TV screen : http://localhost:${port}/tv.html`);
+  console.log(`    Mobile    : http://${LAN_IP}:${port}/mobile.html`);
   console.log(`    LAN IP    : ${LAN_IP}\n`);
 });

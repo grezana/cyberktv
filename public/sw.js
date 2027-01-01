@@ -1,6 +1,12 @@
-const CACHE = 'cyberktv-v1';
+const CACHE = 'cyberktv-v4';
 const STATIC = [
   '/mobile.html',
+  '/mic.svg',
+  '/remote.css',
+  '/layout.css',
+  '/js/remote.js',
+  '/js/party.js',
+  '/js/qrcode.min.js',
   '/manifest.json',
   '/icon.svg',
   '/js/Sortable.min.js',

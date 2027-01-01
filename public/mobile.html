@@ -2,69 +2,30 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="CyberKTV">
-<meta name="theme-color" content="#060612">
+<meta name="theme-color" content="#100e19">
 <link rel="manifest" href="/manifest.json">
 <link rel="apple-touch-icon" href="/icon.svg">
-<title>CyberKTV Remote v1.8</title>
-<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Inter:wght@400;500;600;700&family=Cinzel:wght@400;700;900&family=Noto+Sans:wght@400;600;700&family=Nunito:wght@400;600;700;800&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<title>CyberKTV Remote </title>
 <style>
 /* ── Reset ──────────────────────────────── */
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;-webkit-text-size-adjust:100%}
 
-/* ── Themes ─────────────────────────────── */
-:root{
-  --bg:#060612;--bg2:#0d0d22;--bg3:#141430;
-  --a1:#00f5ff;--a2:#ff006e;
-  --text:#fff;--text2:#7788aa;
-  --border:rgba(0,245,255,0.16);--card:rgba(13,13,34,0.96);
-  --glow:0 0 14px rgba(0,245,255,0.28);
-  --nav-bg:rgba(8,8,28,0.84);--nav-border:rgba(255,255,255,0.1);
-  --btn-bg:rgba(0,245,255,0.1);--btn-border:rgba(0,245,255,0.3);
-  --active:#00f5ff;--tog-on:#00f5ff;--tog-off:rgba(255,255,255,0.15);
-  /* Neon: futuristic cyberpunk */
-  --font-h:'Orbitron',sans-serif;--font-b:'Inter',sans-serif;
+ :root{
+  color-scheme:dark;--bg:#100e19;--bg2:#1c192b;--bg3:#29253b;--card:#201d30;
+  --text:#fcfaff;--text2:#b9b3ca;--a1:#ff82a7;--a2:#ff91a1;
+  --border:#ffffff18;--btn-border:#ffffff20;--btn-bg:#ffffff0a;
+  --glow:none;--nav-border:var(--border);--active:var(--a1);--tog-on:var(--a1);--tog-off:#494357;
+  --font-b:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;--font-h:var(--font-b);
 }
-body.theme-ktv{
-  --bg:#110000;--bg2:#1e0000;--bg3:#280000;
-  --a1:#ffd700;--a2:#ff3333;--text:#fff5e0;--text2:#996644;
-  --border:rgba(255,215,0,0.18);--card:rgba(30,0,0,0.96);
-  --glow:0 0 14px rgba(255,215,0,0.28);
-  --nav-bg:rgba(20,0,0,0.9);--nav-border:rgba(255,215,0,0.15);
-  --btn-bg:rgba(255,215,0,0.1);--btn-border:rgba(255,215,0,0.3);
-  --active:#ffd700;--tog-on:#ffd700;
-  /* KTV: classic elegant serif headings, clean body */
-  --font-h:'Cinzel',serif;--font-b:'Noto Sans',sans-serif;
-}
-body.theme-glass{
-  --bg:#141218;--bg2:#1d1b20;--bg3:#2d2c31;
-  --a1:#d0bcff;--a2:#f38fad;--text:#e6e1e5;--text2:#938f99;
-  --border:rgba(208,188,255,0.18);--card:#1d1b20;--glow:none;
-  --nav-bg:#2d2c31;--nav-border:rgba(255,255,255,0.08);
-  --btn-bg:rgba(208,188,255,0.1);--btn-border:rgba(208,188,255,0.22);
-  --active:#d0bcff;--tog-on:#d0bcff;
-  /* Glass/Material: modern rounded sans */
-  --font-h:'Nunito',sans-serif;--font-b:'Nunito',sans-serif;
-}
-body.theme-retro{
-  --bg:#000;--bg2:#000800;--bg3:#001400;
-  --a1:#00ff41;--a2:#ffff00;--text:#00ff41;--text2:#007722;
-  --border:rgba(0,255,65,0.18);--card:rgba(0,10,0,0.96);--glow:0 0 10px rgba(0,255,65,0.38);
-  --nav-bg:rgba(0,8,0,0.94);--nav-border:rgba(0,255,65,0.2);
-  --btn-bg:rgba(0,255,65,0.08);--btn-border:rgba(0,255,65,0.25);
-  --active:#00ff41;--tog-on:#00ff41;
-  /* Retro: phosphor terminal monospace */
-  --font-h:'Share Tech Mono',monospace;--font-b:'Share Tech Mono',monospace;
-}
-
 /* ── Shell ──────────────────────────────── */
 body{
   display:flex;flex-direction:column;
-  height:100dvh;height:100vh; /* body owns the viewport height */
+  height:100vh;height:100dvh; /* body owns the viewport height */
   background:var(--bg);color:var(--text);font-family:var(--font-b);
   overflow:hidden;
   padding-top:env(safe-area-inset-top);
@@ -257,20 +218,6 @@ body{
   padding:12px 14px;border-bottom:1px solid var(--border);background:var(--bg)}
 .pr-k{font-size:.83rem;color:var(--text2)}.pr-v{font-size:.83rem;font-weight:600;color:var(--text)}
 .sec-hdr{font-size:.66rem;color:var(--text2);text-transform:uppercase;letter-spacing:.1em;padding:12px 14px 8px}
-.theme-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px;padding:0 14px 14px}
-.tc{border-radius:12px;padding:13px 11px;cursor:pointer;border:2px solid transparent;
-  position:relative;transition:border-color .2s,transform .15s}
-.tc:active{transform:scale(.96)}.tc.active{border-color:var(--a1)!important}
-.tc-name{font-size:.8rem;font-weight:700;margin-bottom:2px}.tc-desc{font-size:.68rem;opacity:.65}
-.tc-chk{position:absolute;top:7px;right:8px;font-size:.9rem;display:none}.tc.active .tc-chk{display:block}
-.tc[data-t="neon"]{background:#060612;color:#00f5ff;border-color:rgba(0,245,255,0.15)}
-.tc[data-t="neon"] .tc-desc{color:#99aacc}
-.tc[data-t="ktv"]{background:#110000;color:#ffd700;border-color:rgba(255,215,0,0.15)}
-.tc[data-t="ktv"] .tc-desc{color:#996644}
-.tc[data-t="glass"]{background:linear-gradient(135deg,#1d1b20,#141218);color:#d0bcff;border-color:rgba(208,188,255,0.18)}
-.tc[data-t="glass"] .tc-desc{color:#938f99}
-.tc[data-t="retro"]{background:#000800;color:#00ff41;border-color:rgba(0,255,65,0.15)}
-.tc[data-t="retro"] .tc-desc{color:#007722}
 .act-btn{display:flex;align-items:center;gap:10px;margin:6px 14px 0;padding:13px 15px;
   border:1px solid var(--border);border-radius:12px;background:var(--btn-bg);cursor:pointer}
 .act-btn:active{background:var(--btn-border)}
@@ -284,40 +231,6 @@ body{
 .danger-btn .ab-main{font-size:.88rem;font-weight:600;color:#ff5555}
 .danger-btn .ab-sub{font-size:.72rem;color:rgba(255,100,100,.6);margin-top:2px}
 .app-ver{text-align:center;padding:20px 14px;font-size:.7rem;color:var(--text2);opacity:.4}
-
-/* ── Floating glass nav ──────────────────── */
-#tab-bar{position:fixed;bottom:max(12px,env(safe-area-inset-bottom,12px));
-  left:50%;transform:translateX(-50%);
-  background:var(--nav-bg);
-  backdrop-filter:blur(28px) saturate(1.8);-webkit-backdrop-filter:blur(28px) saturate(1.8);
-  border:1px solid var(--nav-border);border-radius:32px;padding:6px;
-  display:flex;gap:2px;
-  box-shadow:0 8px 36px rgba(0,0,0,.55),
-             inset 0 0 0 0.5px rgba(255,255,255,.07),
-             0 0 18px rgba(0,245,255,0.18),
-             0 0 40px rgba(0,245,255,0.08);
-  z-index:100;width:calc(100% - 24px);max-width:440px;
-  transition:box-shadow .3s}
-body.theme-glass #tab-bar{backdrop-filter:none;-webkit-backdrop-filter:none}
-/* Theme-matched glow colours on tab bar */
-body.theme-ktv   #tab-bar{box-shadow:0 8px 36px rgba(0,0,0,.55),inset 0 0 0 0.5px rgba(255,255,255,.07),0 0 18px rgba(255,215,0,0.22),0 0 40px rgba(255,215,0,0.09)}
-body.theme-glass #tab-bar{box-shadow:0 8px 36px rgba(0,0,0,.45),inset 0 0 0 0.5px rgba(255,255,255,.07),0 0 18px rgba(208,188,255,0.18),0 0 40px rgba(208,188,255,0.07)}
-body.theme-retro #tab-bar{box-shadow:0 8px 36px rgba(0,0,0,.55),inset 0 0 0 0.5px rgba(255,255,255,.07),0 0 18px rgba(0,255,65,0.25),0 0 40px rgba(0,255,65,0.10)}
-.tab-btn{flex:1;padding:7px 6px 8px;background:none;border:none;
-  color:rgba(255,255,255,.28);font-family:var(--font-b);font-size:.6rem;
-  letter-spacing:.02em;cursor:pointer;
-  display:flex;flex-direction:column;align-items:center;gap:0;
-  border-radius:26px;transition:color .2s,background .2s;position:relative}
-/* Icon container with pill highlight */
-.tab-btn .ti-wrap{
-  width:44px;height:28px;border-radius:14px;
-  display:flex;align-items:center;justify-content:center;
-  background:transparent;transition:background .2s;margin-bottom:3px}
-.tab-btn .ti{font-size:1.25rem;line-height:1;display:block;transition:transform .2s,filter .2s}
-.tab-btn .tl{display:block;line-height:1;font-size:.6rem;font-weight:500}
-.tab-btn.active{color:var(--active)}
-.tab-btn.active .ti-wrap{background:rgba(255,255,255,.12)}
-.tab-btn.active .ti{transform:scale(1.12);filter:drop-shadow(0 0 6px var(--active))}
 
 /* ── Modals ──────────────────────────────── */
 .modal-backdrop{position:fixed;inset:0;z-index:200;background:rgba(0,0,0,.72);
@@ -361,62 +274,11 @@ body.theme-retro #tab-bar{box-shadow:0 8px 36px rgba(0,0,0,.55),inset 0 0 0 0.5p
   transition:opacity .25s;white-space:nowrap}
 #mob-toast.show{opacity:1}
 
-/* ── Responsive ──────────────────────────── */
-@media(min-width:600px){
-  /* Full-width layout — no max-width, no side borders */
-  .theme-grid{grid-template-columns:repeat(4,1fr)}
-  .emoji-row{gap:10px}
-  /* Tab bar stays pill-shaped and centered, but wider */
-  #tab-bar{max-width:560px}
-}
-@media(min-width:768px){
-  /* Tablet — larger touch targets, more breathing room */
-  .panel{padding-bottom:100px}
-  #tab-bar{
-    max-width:640px;
-    bottom:max(18px,env(safe-area-inset-bottom,18px));
-  }
-  .tab-btn .ti-wrap{width:54px;height:32px}
-  .tab-btn .ti{font-size:1.35rem}
-  .tab-btn .tl{font-size:.66rem}
-  #ctrl-np-card{margin:18px 20px 0}
-  .pb-row{gap:24px;padding:12px 24px 14px}
-  .ctrl-vol-row{padding:6px 24px 14px}
-  .emoji-row{padding:10px 24px 12px;gap:12px}
-  .tgl-row{padding:15px 24px}
-  .s-hdr{padding:14px 24px 8px}
-  .srch-sticky{padding:12px 20px;gap:10px}
-  .q-item{padding:10px 20px}
-  .q-thumb{width:56px;height:42px}
-  .r-item{padding:11px 20px}
-  .r-thumb{width:80px;height:58px}
-  .prof-hero{padding:28px 24px 20px}
-  .prof-row{padding:14px 24px}
-  .sec-hdr{padding:14px 24px 8px}
-  .act-btn,.danger-btn{margin:6px 20px 0;padding:15px 18px}
-  .theme-grid{padding:0 20px 14px;gap:12px}
-  .join-card{padding:28px}
-}
-@media(min-width:1024px){
-  /* Large tablet / desktop */
-  #tab-bar{max-width:720px}
-  .panel{padding-bottom:110px}
-  .q-item{padding:11px 28px}
-  .tgl-row{padding:16px 28px}
-  .s-hdr{padding:16px 28px 8px}
-  .emoji-row{padding:12px 28px 14px}
-  .pb-row{padding:14px 28px 16px}
-  .ctrl-vol-row{padding:8px 28px 16px}
-  #ctrl-np-card{margin:20px 28px 0}
-  .srch-sticky{padding:14px 28px}
-  .r-item{padding:12px 28px}
-  .prof-row{padding:15px 28px}
-  .act-btn,.danger-btn{margin:6px 28px 0}
-  .theme-grid{padding:0 28px 14px}
-}
 </style>
+<link rel="stylesheet" href="/remote.css">
+<link rel="stylesheet" href="/layout.css">
 </head>
-<body class="theme-neon">
+<body >
 <div id="app">
 
 <!-- PWA Banner -->
@@ -432,56 +294,76 @@ body.theme-retro #tab-bar{box-shadow:0 8px 36px rgba(0,0,0,.55),inset 0 0 0 0.5p
 
 <!-- ══ JOIN SCREEN ════════════════════════ -->
 <div id="join-screen">
-  <div class="logo">Cyber<span>KTV</span></div>
-  <div class="join-card">
-    <h2>JOIN A ROOM</h2>
+  <div class="join-art"><div class="wordmark"><i></i>Cyber<span>KTV</span></div><img src="/mic.svg" alt=""></div>
+  <form class="join-card" onsubmit="return false">
+    <h2>Join a room</h2>
     <div class="field">
-      <label>Your Name</label>
-      <input type="text" id="name-input" placeholder="Enter your name" maxlength="20" autocomplete="off">
+      <label for="name-input">Your name</label>
+      <input type="text" id="name-input" aria-label="Your name" placeholder="Enter your name" maxlength="20" autocomplete="off">
     </div>
     <div class="field">
-      <label>Room Code</label>
-      <input type="text" id="code-input" class="code-inp" placeholder="ABCD" maxlength="4"
+      <label for="code-input">Room code</label>
+      <input type="text" id="code-input" aria-label="Room code" class="code-inp" placeholder="ABCD" maxlength="4"
         autocomplete="off" autocapitalize="characters" spellcheck="false">
     </div>
-    <div class="err" id="join-error"></div>
-    <button class="btn-primary" id="join-btn">JOIN ROOM</button>
-  </div>
+    <div class="err" id="join-error" role="alert"></div>
+    <button type="button" class="btn-primary" id="join-btn">Join room</button>
+  </form>
 </div>
 
 <!-- ══ MAIN SCREEN ════════════════════════ -->
 <div id="main-screen">
+  <header class="topbar"><div class="wordmark"><i></i>Cyber<span>KTV</span></div>
+    <button id="room-chip" aria-label="Share room QR code"><i></i><span id="room-label"></span></button>
+  </header>
   <div id="tab-panels">
 
     <!-- QUEUE -->
     <div class="panel active" id="panel-queue">
+      <h1>Queue</h1><div class="tools"><button id="save-list">Save playlist</button><button id="open-lists">My playlists</button></div>
+      <header class="queue-head"><strong id="queue-summary">Up next</strong><span id="wait"></span></header>
       <div id="queue-list">
-        <div class="q-empty">Queue is empty — add songs from the Add Song tab 🎵</div>
+        <div class="q-empty"><img src="/mic.svg" alt=""><strong>The stage is yours</strong><p>Choose the first song for this room.</p><button class="find-song">Find a song</button></div>
       </div>
     </div>
 
     <!-- ADD SONG -->
     <div class="panel" id="panel-search">
-      <div class="srch-sticky">
+      <h1>Find a song</h1><div class="srch-sticky">
         <div class="srch-row">
-          <input type="text" class="srch-inp" id="search-input" placeholder="Search for karaoke songs…" autocomplete="off">
-          <button class="icon-btn" id="search-btn">🔍</button>
+          <input type="search" class="srch-inp" id="search-input" aria-label="Search karaoke songs" placeholder="Song, artist or YouTube link" autocomplete="off">
+          <button class="icon-btn" id="search-btn" aria-label="Search"><svg viewBox="0 0 24 24" width="23" height="23" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 17l5 5M19 11a8 8 0 1 1-16 0 8 8 0 1 1 16 0"/></svg></button>
         </div>
         <div>
           <div class="url-lbl">Or paste YouTube URL / ID</div>
           <div class="url-row">
-            <input type="text" class="url-inp" id="url-input" placeholder="https://youtube.com/watch?v=…" autocomplete="off">
-            <button class="icon-btn" id="url-btn">➕</button>
+            <input type="text" class="url-inp" id="url-input" aria-label="Video link or ID" placeholder="https://youtube.com/watch?v=…" autocomplete="off">
+            <button class="icon-btn" id="url-btn" aria-label="Look up video">＋</button>
           </div>
         </div>
       </div>
-      <div id="search-status">Search for songs or paste a YouTube URL above</div>
+      <div class="language-row"><label for="language">Search language</label>
+        <select id="language"><option value="">All languages</option>
+          <option>English</option><option>Mandarin</option><option>Cantonese</option>
+          <option>Malay</option><option>Indonesian</option><option>Korean</option>
+          <option>Japanese</option><option>Tagalog</option><option>Thai</option>
+        </select>
+      </div>
+      <div class="segments" id="library">
+        <button data-source="search" aria-pressed="true">Search</button>
+        <button data-source="favorites">♥ Favorites</button>
+        <button data-source="recent">Recent</button>
+      </div>
+      <div id="search-status" role="status">Search for songs or paste a YouTube URL above</div>
       <div id="search-results"></div>
     </div>
 
     <!-- CONTROL -->
     <div class="panel" id="panel-control">
 
+      <div class="control-left"><h1>Remote</h1>
+      <section id="poll" class="party-card" aria-live="polite" hidden></section>
+      <p id="restricted" class="party-note" hidden>Host and DJ controls only. You can still add songs, react and vote.</p>
       <!-- Now Playing — popup card -->
       <div id="ctrl-np-card" class="empty">
         <div class="np-top">
@@ -493,7 +375,7 @@ body.theme-retro #tab-bar{box-shadow:0 8px 36px rgba(0,0,0,.55),inset 0 0 0 0.5p
           </div>
         </div>
         <div class="np-scrub">
-          <input type="range" id="ctrl-scrubber" min="0" max="1000" value="0">
+          <input type="range" id="ctrl-scrubber" aria-label="Song position" min="0" max="1000" value="0">
         </div>
         <div class="np-time">
           <span id="ctrl-time-cur">0:00</span>
@@ -501,22 +383,27 @@ body.theme-retro #tab-bar{box-shadow:0 8px 36px rgba(0,0,0,.55),inset 0 0 0 0.5p
         </div>
       </div>
 
+      <div class="tools" id="track-tools">
+        <button id="restart">↺ Restart</button><button id="back">−10 s</button><button id="forward">+10 s</button>
+      </div>
+      <div class="tools"><button id="edit-current">Edit singer</button><button id="save-current">♡ Favorite</button></div>
       <!-- Playback -->
       <div class="pb-row">
         <button class="pb-btn play" id="ctrl-play">▶</button>
-        <button class="pb-btn" id="ctrl-next" style="font-size:1rem">⏭</button>
+        <button class="pb-btn" id="ctrl-next" aria-label="Next song" style="font-size:1rem">⏭</button>
         <button class="pb-btn reconnect" id="ctrl-reconnect">⟳ Sync</button>
       </div>
 
       <!-- Volume + Mute -->
       <div class="ctrl-vol-row">
         <span class="v-icon">🔈</span>
-        <input type="range" id="ctrl-vol" min="0" max="100" value="80">
+        <input type="range" id="ctrl-vol" aria-label="Volume" min="0" max="100" value="80">
         <span class="v-icon">🔊</span>
         <button class="mute-btn" id="ctrl-mute">🔇 Mute</button>
       </div>
 
       <!-- Score -->
+      </div><div class="control-right">
       <div id="ctrl-score">
         <div id="ctrl-score-singer"></div>
         <div id="ctrl-score-val">0</div>
@@ -524,7 +411,7 @@ body.theme-retro #tab-bar{box-shadow:0 8px 36px rgba(0,0,0,.55),inset 0 0 0 0.5p
       </div>
 
       <!-- Reactions — compact single row, 5 emojis -->
-      <div class="s-hdr" style="border-top:none;padding-top:4px">🎉 Reactions</div>
+      <div class="s-hdr" style="border-top:none;padding-top:4px">Reactions</div>
       <div class="emoji-row">
         <button class="emoji-btn" data-emoji="👏"><div class="emoji-big">👏</div><div class="emoji-lbl">Applause</div></button>
         <button class="emoji-btn" data-emoji="❤️"><div class="emoji-big">❤️</div><div class="emoji-lbl">Love</div></button>
@@ -534,12 +421,16 @@ body.theme-retro #tab-bar{box-shadow:0 8px 36px rgba(0,0,0,.55),inset 0 0 0 0.5p
       </div>
 
       <!-- TV Display Toggles -->
-      <div class="s-hdr">📺 TV Display</div>
-      <!-- Combined QR + Room Code toggle -->
+      <div class="s-hdr">TV display</div>
+      <div class="segments" id="modes">
+        <button data-mode="standard">Standard</button><button data-mode="cinema">Cinema</button><button data-mode="clean">Clean</button>
+      </div>
+      <p id="mode-hint"></p>
+      <!-- Combined QR + Room code toggle -->
       <div class="tgl-row" data-evt="toggle-qr-room">
         <div class="tgl-left">
           <span class="tgl-icon">📲</span>
-          <div><div>Room Code &amp; QR</div><div class="tgl-desc">Corner badge on TV</div></div>
+          <div><div>Room code &amp; QR</div><div class="tgl-desc">Corner badge on TV</div></div>
         </div>
         <div class="tgl on" id="ts-qrroom"></div>
       </div>
@@ -555,66 +446,87 @@ body.theme-retro #tab-bar{box-shadow:0 8px 36px rgba(0,0,0,.55),inset 0 0 0 0.5p
           <span class="tgl-icon">📋</span>
           <div><div>Queue Sidebar</div><div class="tgl-desc">Side list on TV</div></div>
         </div>
-        <div class="tgl on" id="ts-playlist"></div>
+        <div class="tgl" id="ts-playlist"></div>
       </div>
 
+      </div>
+      <section id="tablet-next">
+        <header><h2>Up next</h2><button id="full-queue">View queue →</button></header>
+        <div id="preview-list"></div>
+      </section>
     </div><!-- /panel-control -->
 
     <!-- PROFILE -->
     <div class="panel" id="panel-profile">
-      <div class="prof-hero">
+      <div class="profile-left"><div class="prof-hero">
         <div class="avatar" id="prof-avatar">?</div>
         <div class="prof-name" id="prof-name">—</div>
         <div class="prof-room">Room: <span class="hi" id="prof-room">—</span></div>
       </div>
 
-      <div class="prof-row"><span class="pr-k">Room Code</span><span class="pr-v hi" id="pr-code">—</span></div>
-      <div class="prof-row"><span class="pr-k">Your Name</span><span class="pr-v" id="pr-name">—</span></div>
+      <div class="prof-row"><span class="pr-k">Room code</span><span class="pr-v hi" id="pr-code">—</span></div>
+      <div class="prof-row"><span class="pr-k">Your name</span><span class="pr-v" id="pr-name">—</span></div>
       <div class="prof-row"><span class="pr-k">Server</span><span class="pr-v" id="pr-server" style="font-size:.72rem;color:var(--text2)">—</span></div>
 
-      <div class="sec-hdr">🎨 Theme</div>
-      <div class="theme-grid">
-        <div class="tc active" data-t="neon"><div class="tc-name">⚡ Neon</div><div class="tc-desc">Cyberpunk glow</div><div class="tc-chk">✓</div></div>
-        <div class="tc" data-t="ktv"><div class="tc-name">🏮 KTV</div><div class="tc-desc">Red &amp; gold</div><div class="tc-chk">✓</div></div>
-        <div class="tc" data-t="glass"><div class="tc-name">💜 Material</div><div class="tc-desc">Dark flat UI</div><div class="tc-chk">✓</div></div>
-        <div class="tc" data-t="retro"><div class="tc-name">👾 Retro</div><div class="tc-desc">Phosphor green</div><div class="tc-chk">✓</div></div>
-      </div>
-
-      <div class="sec-hdr" style="padding-top:4px">🔗 Share</div>
+      </div><div class="profile-right"><div class="sec-hdr">Party</div>
+      <section class="party-card">
+        <div class="party-line"><strong id="my-role">Guest</strong><span id="room-mode">Open controls</span></div>
+        <details id="pairing">
+          <summary>Pair as host</summary>
+          <p>Choose Host PIN on the TV or press H. Enter the six digits within one minute to take over hosting.</p>
+          <form id="claim"><input id="pin" aria-label="TV host PIN" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required placeholder="Host PIN" autocomplete="off"><button>Pair phone</button></form>
+        </details>
+        <div id="admin" hidden>
+          <label><input type="checkbox" data-option="managed"> Host and DJ controls only</label>
+          <label><input type="checkbox" data-option="locked"> Lock new joins</label>
+          <label><input type="checkbox" data-option="fair"> Fair singer rotation</label>
+          <label><input type="checkbox" data-option="voting"> Audience voting</label>
+          <strong>Connected phones</strong>
+          <div id="roster"></div>
+          <button id="end-room">End session</button>
+        </div>
+      </section>
+      <section class="party-card"><strong>Audience leaderboard</strong><p>Average rating from audience votes</p><div id="leaders"></div></section>
+      <div class="sec-hdr" style="padding-top:4px">Share</div>
       <div class="act-btn" id="share-qr-btn">
         <span class="ab-icon">📷</span>
         <div><div class="ab-main">Share QR Code</div><div class="ab-sub">Let others scan to join this room</div></div>
       </div>
 
-      <div class="sec-hdr" style="padding-top:8px">🚪 Session</div>
+      <div class="sec-hdr" style="padding-top:8px">Session</div>
       <div class="danger-btn" id="quit-btn">
         <span class="ab-icon">🚪</span>
         <div><div class="ab-main">Leave Room</div><div class="ab-sub">Return to the join screen</div></div>
       </div>
 
-      <div class="app-ver">CyberKTV v1.8 · Made with 🎤</div>
+      </div>
     </div>
 
   </div><!-- /tab-panels -->
 
-  <!-- Floating nav -->
-  <nav id="tab-bar">
-    <button class="tab-btn active" data-tab="queue"><div class="ti-wrap"><span class="ti">📋</span></div><span class="tl">Queue</span></button>
-    <button class="tab-btn" data-tab="search"><div class="ti-wrap"><span class="ti">🔍</span></div><span class="tl">Add Song</span></button>
-    <button class="tab-btn" data-tab="control"><div class="ti-wrap"><span class="ti">🎛️</span></div><span class="tl">Control</span></button>
-    <button class="tab-btn" data-tab="profile"><div class="ti-wrap"><span class="ti">👤</span></div><span class="tl">Profile</span></button>
+  <!-- Playback dock -->
+  <section id="mini" hidden aria-label="Now playing">
+    <button id="mini-track"><strong></strong><small></small></button>
+    <button id="mini-play"></button><button id="mini-next" aria-label="Next song">⏭</button>
+    <progress id="mini-progress" max="1" value="0" aria-label="Song progress"></progress>
+  </section>
+  <nav id="tab-bar" aria-label="Remote navigation">
+    <button class="tab-btn active" data-tab="queue" aria-pressed="true"><div class="ti-wrap"><svg viewBox="0 0 24 24" width="23" height="23" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h17M3 12h9M3 19h9M16 11l6 4-6 4z"/></svg></div><span class="tl">Queue</span></button>
+    <button class="tab-btn" data-tab="search"><div class="ti-wrap"><svg viewBox="0 0 24 24" width="23" height="23" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 17l5 5M19 11a8 8 0 1 1-16 0 8 8 0 1 1 16 0"/></svg></div><span class="tl">Search</span></button>
+    <button class="tab-btn" data-tab="control"><div class="ti-wrap"><svg viewBox="0 0 24 24" width="23" height="23" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4v8m0 5v3M12 4v3m0 5v8M20 4v8m0 5v3M1 14h6M9 9h6M17 14h6"/></svg></div><span class="tl">Remote</span></button>
+    <button class="tab-btn" data-tab="profile"><div class="ti-wrap"><svg viewBox="0 0 24 24" width="23" height="23" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21v-2a8 6 0 0 1 16 0v2M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0"/></svg></div><span class="tl">Profile</span></button>
   </nav>
 </div><!-- /main-screen -->
 </div><!-- /app -->
 
 <!-- Song Detail Modal -->
-<div class="modal-backdrop" id="detail-modal">
+<div class="modal-backdrop" id="detail-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
   <div class="modal-sheet">
     <h3>SONG DETAILS</h3>
     <img id="modal-thumb" src="" alt="">
     <div id="modal-title"></div>
     <div id="modal-meta"></div>
-    <label>Singer Name</label>
+    <label for="modal-singer">Singer Name</label>
     <input type="text" id="modal-singer" placeholder="Your name" maxlength="30" autocomplete="off">
     <div class="modal-acts">
       <button class="btn-cancel" id="modal-cancel">Cancel</button>
@@ -624,7 +536,7 @@ body.theme-retro #tab-bar{box-shadow:0 8px 36px rgba(0,0,0,.55),inset 0 0 0 0.5p
 </div>
 
 <!-- QR Share Modal -->
-<div id="qr-modal">
+<div id="qr-modal" role="dialog" aria-modal="true" aria-label="Share room QR code">
   <div class="qr-card">
     <h3>📷 SCAN TO JOIN</h3>
     <p>Share this QR so others can join the room from their phone</p>
@@ -634,7 +546,22 @@ body.theme-retro #tab-bar{box-shadow:0 8px 36px rgba(0,0,0,.55),inset 0 0 0 0.5p
   </div>
 </div>
 
-<div id="mob-toast"></div>
+<dialog id="lists" class="party-card" aria-label="Saved playlists">
+  <div class="party-line"><strong>My playlists</strong><button id="close-lists">Done</button></div>
+  <p>Saved on this device. Includes the current song and upcoming queue.</p>
+  <form id="save-form"><input id="list-name" aria-label="Playlist name" placeholder="Playlist name" required maxlength="48"><button>Save</button></form>
+  <div id="saved"></div>
+</dialog>
+<dialog id="singer-dialog">
+  <form method="dialog">
+    <label for="edit-name">Edit singer</label>
+    <p id="edit-track"></p>
+    <input id="edit-name" maxlength="30" required autocomplete="off">
+    <div class="modal-acts"><button type="button" id="cancel-edit" class="btn-cancel">Cancel</button>
+    <button value="save" class="btn-confirm">Save</button></div>
+  </form>
+</dialog>
+<div id="mob-toast" role="status"></div>
 
 <script src="/js/qrcode.min.js"></script>
 <script src="/socket.io/socket.io.js"></script>
@@ -709,10 +636,10 @@ let ctrlScrubbing = false;
 let isReconnecting = false;
 let appState = {
   queue:[], currentSong:null, isPlaying:false, currentTime:0, duration:0,
-  volume:80, theme:'neon', showPlaylist:true, showQR:true,
+  volume:80, showPlaylist:false, showQR:true,
   showRoomCode:true, showSongDetails:true, isMuted:false
 };
-const togState = { qrroom:true, songdetails:true, playlist:true };
+const togState = { qrroom:true, songdetails:true, playlist:false };
 
 const urlParams = new URLSearchParams(location.search);
 if (urlParams.get('room')) document.getElementById('code-input').value = urlParams.get('room').toUpperCase();
@@ -730,7 +657,7 @@ function doJoin() {
   const code = document.getElementById('code-input').value.trim().toUpperCase();
   if (code.length < 4) { showErr('Enter a 4-character room code'); return; }
   myName = name;
-  socket.emit('join-room', { code, name });
+  joinParty(code, name);
 }
 function showErr(msg) {
   const el = document.getElementById('join-error');
@@ -739,7 +666,15 @@ function showErr(msg) {
   el._t = setTimeout(() => el.textContent = '', 3000);
 }
 
-socket.on('room-joined', ({ state: s, lanIP, port, publicUrl }) => {
+const tickets = new Map();
+function joinParty(code, name) {
+  let ticket = tickets.get(code);
+  try { ticket ||= sessionStorage.getItem('ktv-guest-' + code); } catch {}
+  socket.emit('join-room', { code, name, ticket });
+}
+socket.on('room-joined', ({ state: s, ticket, lanIP, port, publicUrl }) => {
+  tickets.set(s.roomCode, ticket);
+  try { sessionStorage.setItem('ktv-guest-' + s.roomCode, ticket); } catch {}
   if (isReconnecting) {
     isReconnecting = false;
     applyState(s);
@@ -747,6 +682,7 @@ socket.on('room-joined', ({ state: s, lanIP, port, publicUrl }) => {
     return;
   }
   roomCode = s.roomCode;
+  document.getElementById('room-label').textContent = 'Room ' + roomCode;
   const base = publicUrl || (lanIP && lanIP !== 'localhost' ? `http://${lanIP}:${port}` : location.origin);
   joinUrl = `${base}/mobile.html?room=${s.roomCode}`;
 
@@ -767,20 +703,33 @@ socket.on('room-joined', ({ state: s, lanIP, port, publicUrl }) => {
     setTimeout(() => document.getElementById('install-banner').classList.add('show'), 3000);
 });
 
-socket.on('join-error', ({ message }) => showErr(message));
+socket.on('join-error', ({ message }) => {
+  if (isReconnecting) resetAndShowJoin();
+  showErr(message);
+});
+socket.on('room-closed', () => {
+  resetAndShowJoin();
+  showErr('Room closed. Scan the TV code again.');
+});
+socket.on('playback-error', ({ title }) => toast('Unable to play. Skipping ' + title, 4000));
+socket.on('request-error', ({ error, event }) => {
+  if (event === 'join-room') showErr(error);
+  else toast(error);
+});
 
 // Auto-reconnect on socket reconnect
 socket.on('connect', () => {
   if (roomCode && document.getElementById('main-screen').style.display !== 'none') {
     isReconnecting = true;
-    socket.emit('join-room', { code: roomCode, name: myName });
+    joinParty(roomCode, myName);
   }
 });
 
 // ── State ─────────────────────────────────────────────────
 function applyState(s) {
   appState = { ...appState, ...s };
-  applyTheme(appState.theme);
+  setMode(appState.displayMode);
+  if (source === 'recent') refreshLibrary();
   updateNP();
   updateQueue();
   setPlayBtn(appState.isPlaying);
@@ -793,6 +742,7 @@ function applyState(s) {
 }
 
 function updateNP() {
+  renderTrack();
   const song = appState.currentSong;
   const card   = document.getElementById('ctrl-np-card');
   const thumb  = document.getElementById('ctrl-np-thumb');
@@ -802,7 +752,7 @@ function updateNP() {
     card.classList.remove('empty');
     thumb.src = song.thumbnail;
     title.textContent = song.title;
-    singer.textContent = '🎤 ' + song.singerName;
+    singer.textContent = '' + song.singerName;
   } else {
     card.classList.add('empty');
     thumb.src = '';
@@ -812,10 +762,17 @@ function updateNP() {
 }
 
 function setPlayBtn(playing) {
-  document.getElementById('ctrl-play').textContent = playing ? '⏸' : '▶';
+  for (const id of ['mini-play','ctrl-play']) {
+    const btn = document.getElementById(id);
+    btn.textContent = playing ? '⏸' : '▶';
+    btn.setAttribute('aria-label', playing ? 'Pause' : 'Play');
+  }
+
 }
 
 function setScrubber(cur, dur) {
+  document.getElementById('mini-progress').value = dur ? cur / dur : 0;
+  updateWait();
   if (ctrlScrubbing) return;
   const pct = dur > 0 ? (cur / dur) * 100 : 0;
   const el = document.getElementById('ctrl-scrubber');
@@ -841,56 +798,57 @@ function setMuteUI(muted) {
 function setTog(key, on) {
   togState[key] = !!on;
   const el = document.getElementById('ts-' + key);
-  if (el) el.classList.toggle('on', !!on);
+  if (el) {
+    el.classList.toggle('on', !!on);
+    el.closest('.tgl-row').setAttribute('aria-pressed', String(!!on));
+  }
 }
 
-function applyTheme(theme) {
-  document.body.className = 'theme-' + theme;
-  document.querySelectorAll('.tc').forEach(c => c.classList.toggle('active', c.dataset.t === theme));
-}
-
-// ── Queue panel — read-only singer ────────────────────────
 function updateQueue() {
+  if (dragging) return;
   const list = document.getElementById('queue-list');
+  renderPreview();
   if (!appState.queue.length) {
-    list.innerHTML = '<div class="q-empty">Queue is empty — add songs from the Add Song tab 🎵</div>';
+    updateWait();
+    list.innerHTML = '<div class="q-empty"><img src="/mic.svg" alt=""><strong>The stage is yours</strong><p>Choose the first song for this room.</p><button class="find-song">Find a song</button></div>';
     return;
   }
   list.innerHTML = appState.queue.map((s, i) => `
     <div class="q-item" data-id="${esc(s.id)}">
-      <div class="q-num">${i + 1}</div>
+      <div class="q-num" title="Drag to move">⠿<br>${i + 1}</div>
       <img class="q-thumb" src="${esc(s.thumbnail)}" alt="" loading="lazy">
       <div class="q-info">
         <div class="q-title">${esc(s.title)}</div>
-        <div class="q-singer-lbl">🎤 ${esc(s.singerName)}</div>
+        <button class="q-singer-lbl" aria-label="Edit singer ${esc(s.singerName)}">✎ ${esc(s.singerName)}</button><span class="eta"></span>
       </div>
       <div class="q-btns">
-        <button class="q-btn" data-dir="up" data-idx="${i}" ${i===0?'disabled':''}>▲</button>
-        <button class="q-btn" data-dir="dn" data-idx="${i}" ${i===appState.queue.length-1?'disabled':''}>▼</button>
-        <button class="q-btn del" data-id="${esc(s.id)}">✕</button>
+        <button class="q-btn" data-dir="up" aria-label="Move up" data-idx="${i}" ${i===0?'disabled':''}>▲</button>
+        <button class="q-btn" data-dir="dn" aria-label="Move down" data-idx="${i}" ${i===appState.queue.length-1?'disabled':''}>▼</button>
+        <button class="q-btn del" aria-label="Remove song" data-id="${esc(s.id)}">✕</button>
       </div>
     </div>`).join('');
 
+  updateWait();
+  list.querySelectorAll('.q-singer-lbl').forEach((button, i) =>
+    button.onclick = () => editSinger(appState.queue[i]));
   list.querySelectorAll('.q-btn[data-dir]').forEach(btn =>
     btn.addEventListener('click', () => {
       if (btn.disabled) return;
       const idx = parseInt(btn.dataset.idx);
-      const newIdx = btn.dataset.dir === 'up' ? idx - 1 : idx + 1;
-      if (newIdx < 0 || newIdx >= appState.queue.length) return;
-      const q = [...appState.queue];
-      [q[idx], q[newIdx]] = [q[newIdx], q[idx]];
-      appState.queue = q;
-      socket.emit('reorder-queue', { queue: q });
-      updateQueue();
+      const song = appState.queue[idx];
+      if (song) socket.emit('move-song', { songId: song.id, delta: btn.dataset.dir === 'up' ? -1 : 1 });
     }));
 
+  applyPermissions();
   list.querySelectorAll('.q-btn.del').forEach(btn =>
     btn.addEventListener('click', () => socket.emit('remove-song', { songId: btn.dataset.id })));
 }
 
 // ── Control tab ───────────────────────────────────────────
 document.getElementById('ctrl-play').addEventListener('click', () => socket.emit('play-pause'));
-document.getElementById('ctrl-next').addEventListener('click', () => socket.emit('next-song'));
+document.getElementById('ctrl-next').addEventListener('click', () => {
+  if (appState.currentSong) socket.emit('next-song', { songId: appState.currentSong.id });
+});
 
 // Reconnect button
 document.getElementById('ctrl-reconnect').addEventListener('click', () => {
@@ -899,9 +857,8 @@ document.getElementById('ctrl-reconnect').addEventListener('click', () => {
   isReconnecting = true;
   if (!socket.connected) {
     socket.connect();
-    socket.once('connect', () => socket.emit('join-room', { code: roomCode, name: myName }));
   } else {
-    socket.emit('join-room', { code: roomCode, name: myName });
+    joinParty(roomCode, myName);
   }
 });
 
@@ -916,7 +873,7 @@ cScrEl.addEventListener('input', () => {
 });
 cScrEl.addEventListener('pointerup', () => {
   ctrlScrubbing = false;
-  socket.emit('seek', { time: (parseInt(cScrEl.value) / 1000) * appState.duration });
+  seekTo((Number(cScrEl.value) / 1000) * appState.duration);
 });
 
 // Volume
@@ -953,14 +910,32 @@ document.querySelectorAll('.emoji-btn').forEach(btn =>
 document.querySelectorAll('.tab-btn').forEach(btn =>
   btn.addEventListener('click', () => {
     const name = btn.dataset.tab;
-    document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
+    showMini(name);
+    document.querySelectorAll('.tab-btn').forEach(b => {
+      b.classList.toggle('active', b.dataset.tab === name);
+      b.setAttribute('aria-pressed', String(b.dataset.tab === name));
+    });
     document.querySelectorAll('.panel').forEach(p => p.classList.toggle('active', p.id === 'panel-' + name));
   }));
 
 // ── Search ────────────────────────────────────────────────
-let srchDebounce;
+function requestSong(video, singerName, button, onSuccess) {
+  const duplicate = [appState.currentSong, ...appState.queue].find(s => s?.videoId === video.videoId);
+  if (duplicate && !confirm('Already requested by ' + duplicate.singerName + '. Add this video again?')) return;
+  if (!socket.connected || isReconnecting) return toast('Wait for the room to reconnect.');
+  button.disabled = true;
+  socket.timeout(6000).emit('add-song', { ...video, singerName }, (err, result) => {
+    button.disabled = false;
+    if (err || !result?.id) return toast(result?.error || 'No confirmation. Check the queue before retrying.');
+    onSuccess();
+  });
+}
+
+let srchDebounce, searchId = 0;
 document.getElementById('search-input').addEventListener('input', () => {
   clearTimeout(srchDebounce);
+  searchResults = [];
+  selectSource('search');
   const q = document.getElementById('search-input').value.trim();
   if (q.length < 2) return;
   srchDebounce = setTimeout(() => doSearch(q), 500);
@@ -974,38 +949,58 @@ document.getElementById('search-input').addEventListener('keydown', e => {
 });
 
 function doSearch(q) {
+  selectSource('search');
+  clearTimeout(srchDebounce);
+  if (/^(?:https?:\/\/)?(?:(?:www|m|music)\.)?(?:youtube\.com|youtu\.be)\//i.test(q)) {
+    document.getElementById('url-input').value = q;
+    doUrlFetch();
+    return;
+  }
+  if (q.length > 256) return toast('Use a shorter search.');
   document.getElementById('search-status').textContent = 'Searching…';
   document.getElementById('search-results').innerHTML = '';
-  socket.emit('search-songs', { query: q });
+  socket.emit('search-songs', { query: q, language: document.getElementById('language').value, requestId: ++searchId });
 }
 
-socket.on('search-results', ({ results, error }) => {
+socket.on('search-results', ({ results, error, requestId }) => {
+  if (requestId !== searchId) return;
+  searchResults = results;
+  renderResults(results, error);
+});
+
+function renderResults(results, error) {
   const status = document.getElementById('search-status');
   const box = document.getElementById('search-results');
+  box.replaceChildren();
   if (error) { status.textContent = error; return; }
-  if (!results.length) { status.textContent = 'No results found.'; return; }
-  status.textContent = `${results.length} results — tap +Add to queue instantly, or tap title for details`;
-  window._sr = results;
+  if (!results.length) { status.textContent = emptyMessage(); return; }
+
+  status.textContent = results.length + ' · Tap a title to choose the singer';
+
   box.innerHTML = results.map((v, i) => `
     <div class="r-item">
       <img class="r-thumb" src="${esc(v.thumbnail)}" alt="" loading="lazy" data-i="${i}">
-      <div class="r-info" data-i="${i}">
+      <div class="r-info" tabindex="0" role="button" data-i="${i}">
         <div class="r-title">${esc(v.title)}</div>
-        <div class="r-meta">${esc(v.channel||'')}${v.duration?' · '+v.duration:''}</div>
+        <div class="r-meta">${esc(v.channel||'')}${v.duration?' · '+esc(v.duration):''}</div>
       </div>
+      <button class="heart" data-i="${i}" aria-label="Favorite ${esc(v.title)}"></button>
       <button class="r-add" data-i="${i}">+Add</button>
     </div>`).join('');
 
+  box.querySelectorAll('.heart').forEach((button,i) => {
+    button.onclick = () => toggleFavorite(results[i]);
+    paintFavorite(button, results[i]);
+  });
   box.querySelectorAll('.r-add').forEach(btn => btn.addEventListener('click', e => {
     e.stopPropagation();
-    const v = window._sr[btn.dataset.i];
-    socket.emit('add-song', { ...v, singerName: myName });
-    toast('Added: ' + v.title.slice(0, 30) + '… 🎵');
+    const v = results[btn.dataset.i];
+    requestSong(v, myName, btn, () => toast('Added: ' + v.title.slice(0, 30) + '… 🎵'));
   }));
 
   box.querySelectorAll('.r-thumb, .r-info').forEach(el => el.addEventListener('click', () =>
-    openDetail(window._sr[el.dataset.i])));
-});
+    openDetail(results[el.dataset.i])));
+}
 
 // URL paste
 document.getElementById('url-btn').addEventListener('click', doUrlFetch);
@@ -1032,7 +1027,7 @@ function openDetail(video) {
     (video.channel || '') + (video.duration ? ' · ' + video.duration : '');
   document.getElementById('modal-singer').value = myName;
   document.getElementById('detail-modal').classList.add('show');
-  setTimeout(() => document.getElementById('modal-singer').focus(), 300);
+  document.getElementById('modal-singer').focus();
 }
 document.getElementById('modal-cancel').addEventListener('click', closeDetail);
 document.getElementById('detail-modal').addEventListener('click', e => {
@@ -1044,17 +1039,13 @@ function closeDetail() {
 }
 document.getElementById('modal-confirm').addEventListener('click', () => {
   if (!pendingVideo) return;
-  socket.emit('add-song', { ...pendingVideo, singerName: document.getElementById('modal-singer').value.trim() || myName });
-  closeDetail();
-  toast('Added to queue! 🎵');
+  const video = pendingVideo;
+  const singer = document.getElementById('modal-singer').value.trim() || myName;
+  requestSong(video, singer, document.getElementById('modal-confirm'), () => {
+    if (pendingVideo === video) closeDetail();
+    toast('Added to queue! 🎵');
+  });
 });
-
-// ── Theme picker ──────────────────────────────────────────
-document.querySelectorAll('.tc').forEach(card =>
-  card.addEventListener('click', () => {
-    socket.emit('set-theme', { theme: card.dataset.t });
-    applyTheme(card.dataset.t);
-  }));
 
 // ── QR Share ──────────────────────────────────────────────
 let qrBuilt = false;
@@ -1071,6 +1062,7 @@ document.getElementById('share-qr-btn').addEventListener('click', () => {
     qrBuilt = true;
   }
   document.getElementById('qr-modal').classList.add('show');
+  document.getElementById('qr-close').focus();
 });
 document.getElementById('qr-close').addEventListener('click', () =>
   document.getElementById('qr-modal').classList.remove('show'));
@@ -1089,13 +1081,14 @@ socket.on('quit-confirmed', () => resetAndShowJoin());
 function resetAndShowJoin() {
   document.getElementById('main-screen').style.display = 'none';
   document.getElementById('join-screen').style.display = 'flex';
+  resetLibrary();
+  resetParty();
   roomCode = null; joinUrl = ''; qrBuilt = false; isReconnecting = false;
   appState = {
     queue:[], currentSong:null, isPlaying:false, currentTime:0, duration:0,
-    volume:80, theme:'neon', showPlaylist:true, showQR:true,
+    volume:80, showPlaylist:false, showQR:true,
     showRoomCode:true, showSongDetails:true, isMuted:false
   };
-  applyTheme('neon');
   document.getElementById('code-input').value = '';
   document.getElementById('name-input').value = myName;
   document.getElementById('join-error').textContent = '';
@@ -1115,7 +1108,6 @@ socket.on('time-update', ({ currentTime, duration }) => {
   setScrubber(currentTime, duration);
 });
 socket.on('volume-sync', ({ volume }) => { appState.volume = volume; setVolUI(volume); });
-socket.on('theme-changed', ({ theme }) => applyTheme(theme));
 socket.on('mute-sync', ({ muted }) => setMuteUI(muted));
 socket.on('qr-visibility', ({ show }) => { appState.showQR = show; setTog('qrroom', appState.showQR || appState.showRoomCode); });
 socket.on('room-code-visibility', ({ show }) => { appState.showRoomCode = show; setTog('qrroom', appState.showQR || appState.showRoomCode); });
@@ -1134,5 +1126,8 @@ socket.on('score-reveal', data => {
 });
 socket.on('disconnect', () => toast('Connection lost — reconnecting…', 4000));
 </script>
+<script src="/js/Sortable.min.js"></script>
+<script src="/js/remote.js"></script>
+<script src="/js/party.js"></script>
 </body>
 </html>
