@@ -1,4 +1,4 @@
-const CACHE = 'cyberktv-v9';
+const CACHE = 'cyberktv-v10';
 const STATIC = [
   '/mobile.html',
   '/session.css',
@@ -15,6 +15,11 @@ const STATIC = [
   '/js/qrcode.min.js',
   '/manifest.json',
   '/icon.svg',
+  '/icon-32.png',
+  '/icon-180.png',
+  '/icon-192.png',
+  '/icon-512.png',
+  '/socket.io/socket.io.js',
   '/js/Sortable.min.js',
 ];
 
@@ -25,19 +30,19 @@ self.addEventListener('install', e => {
 self.addEventListener('activate', e => {
   e.waitUntil(
     caches.keys().then(keys =>
-      Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)))
+      Promise.all(keys.filter(k => k.startsWith('cyberktv-') && k !== CACHE).map(k => caches.delete(k)))
     ).then(() => self.clients.claim())
   );
 });
 
 self.addEventListener('fetch', e => {
-  // Network-first for socket.io and API calls
-  if (e.request.url.includes('/socket.io') || e.request.url.includes('/search')) {
-    return;
-  }
-  e.respondWith(
-    fetch(e.request).catch(() => caches.match(e.request))
-  );
+  const url = new URL(e.request.url);
+  if (e.request.method !== 'GET' || url.origin !== self.location.origin || !STATIC.includes(url.pathname)) return;
+  // Room links and notification links use the same remote shell.
+  e.respondWith(fetch(e.request).catch(async () => {
+    const cache = await caches.open(CACHE);
+    return await cache.match(url.pathname) || Response.error();
+  }));
 });
 
 self.addEventListener('push', event => {

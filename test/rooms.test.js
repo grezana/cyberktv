@@ -538,3 +538,23 @@ test('kiss reaction reaches the TV',async t=>{
   phone.emit('emoji-reaction',{emoji:'💋'});
   assert.equal((await receive(tv,'emoji-reaction')).emoji,'💋');
 });
+
+test('TV, remote and install icons resolve with the declared dimensions', async ()=>{
+  const origin = 'http://127.0.0.1:'+server.address().port;
+  const manifest = await (await fetch(origin+'/manifest.json')).json();
+  assert.equal(manifest.start_url,'/mobile.html');
+  assert.ok(manifest.icons.some(icon=>icon.purpose==='maskable'));
+  for (const page of ['/tv.html','/mobile.html']) {
+    const html = await (await fetch(origin+page)).text();
+    assert.match(html,/rel="icon" href="\/icon.svg"/);
+    assert.match(html,/rel="apple-touch-icon"[^>]+icon-180.png/);
+  }
+  const svg = await fetch(origin+'/icon.svg');
+  assert.ok(svg.ok && svg.headers.get('content-type').startsWith('image/svg+xml'));
+  for (const {src,sizes} of [...manifest.icons,{src:'/icon-32.png',sizes:'32x32'},{src:'/icon-180.png',sizes:'180x180'}]) {
+    const response = await fetch(origin+src);
+    assert.ok(response.ok && response.headers.get('content-type').startsWith('image/png'));
+    const bytes = Buffer.from(await response.arrayBuffer());
+    assert.equal(bytes.readUInt32BE(16)+'x'+bytes.readUInt32BE(20),sizes);
+  }
+});

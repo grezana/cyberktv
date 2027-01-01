@@ -287,3 +287,9 @@ for (const original of document.querySelectorAll('#panel-control [data-emoji]'))
   };
   document.querySelector('#home-reactions div').append(button);
 }
+
+const offlineNotice = byId('remote-offline');
+offlineNotice.hidden = navigator.onLine;
+socket.on('connect_error',()=>offlineNotice.hidden=false);
+socket.on('connect',()=>offlineNotice.hidden=true);
+socket.on('disconnect',()=>offlineNotice.hidden=false);

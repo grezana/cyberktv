@@ -52,7 +52,7 @@ button:focus-visible{outline:3px solid #b8b1ff;outline-offset:2px}
 .lineup .preview span{color:var(--text2);font-variant-numeric:tabular-nums}
 .lineup .preview strong,.lineup .preview small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .lineup .preview small{color:var(--a1);margin-top:4px}
-#tab-bar{background:#141424;padding-bottom:max(7px,env(safe-area-inset-bottom))}
+#tab-bar{background:#141424;padding-bottom:7px}
 .tab-btn.active .ti-wrap{background:#fd83aa25}
 #mini,#ctrl-np-card,.prof-hero{background:linear-gradient(112deg,#462350,#232041 80%);border:1px solid #ffffff19}
 #ctrl-play{background:linear-gradient(145deg,#ffba99,#ff71aa);color:#270f20}

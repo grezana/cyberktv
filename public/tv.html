@@ -3,6 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" href="/icon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="/icon.svg" sizes="any" type="image/svg+xml">
+<link rel="apple-touch-icon" sizes="180x180" href="/icon-180.png">
 <title>CyberKTV — TV</title>
 <link rel="stylesheet" href="/tv.css">
 <link rel="stylesheet" href="/session.css">
@@ -58,7 +61,7 @@
 </div>
 
 <div id="next-up" role="status">
-  <b>UP NEXT</b><strong id="next-singer"></strong>
+  <b>UP NEXT</b><span id="next-seconds" aria-hidden="true"></span><strong id="next-singer"></strong>
   <div id="next-track"><span id="next-title"></span></div>
 </div>
 
@@ -70,6 +73,7 @@
 </div>
 
 <!-- Score overlay -->
+<div id="music-feedback" role="status" hidden><span></span><progress max="100" aria-label="Music volume"></progress></div>
 <div id="pause-chip">Ⅱ &nbsp; Paused</div>
 <div id="handoff" hidden>
   <div class="soundscape" aria-hidden="true"></div>
@@ -468,6 +472,9 @@ function updateNextUp() {
   nextUp.classList.toggle('show', visible);
   document.body.classList.toggle('announcing', visible);
   if (!visible) return;
+  const seconds = Math.ceil(state.remaining)+'s';
+  const countdown = document.getElementById('next-seconds');
+  if (countdown.textContent !== seconds) countdown.textContent = seconds;
   if (nextTitle.textContent !== song.title || nextSinger.textContent !== song.singerName) {
     nextTitle.classList.remove('scroll');
     nextTitle.textContent = song.title;
@@ -724,8 +731,18 @@ socket.on('do-seek', ({ time }) => {
   if (playerReady) player.seekTo(time, true);
 });
 
-socket.on('volume-sync', ({ volume }) => { state.volume = volume; applyVolume(); });
-socket.on('mute-sync',   ({ muted })  => { state.isMuted = muted; applyVolume(); });
+let volumeTimer;
+function showMusicLevel() {
+  applyVolume();
+  const panel = document.getElementById('music-feedback');
+  panel.querySelector('span').textContent = state.isMuted ? 'Music muted' : 'Music · '+state.volume+'%';
+  panel.querySelector('progress').value = state.isMuted ? 0 : state.volume;
+  panel.hidden = false;
+  clearTimeout(volumeTimer);
+  volumeTimer = setTimeout(()=>panel.hidden=true,1600);
+}
+socket.on('volume-sync', ({ volume }) => { state.volume = volume; showMusicLevel(); });
+socket.on('mute-sync',   ({ muted })  => { state.isMuted = muted; showMusicLevel(); });
 
 socket.on('playlist-visibility', ({ show }) => {
   state.showPlaylist = show; applySidebar(show);
