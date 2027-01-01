@@ -1,11 +1,11 @@
 const { randomUUID, randomInt } = require('node:crypto');
 
-const controls = new Set(['place-song','move-song','play-pause','next-song','seek','volume-change','reaction-volume','song-gap','idle-settings',
+const controls = new Set(['place-song','move-song','play-pause','next-song','seek','volume-change','song-gap','idle-settings',
   'set-display-mode','toggle-playlist','toggle-qr-room','toggle-song-details','mute-toggle']);
-const settings = ['managed','locked','fair','voting'];
+const settings = ['managed','locked','fair','voting','blockSelf'];
 
 function defaults() {
-  return { members: [], managed: false, locked: false, fair: false, voting: true, performances: [] };
+  return { members: [], managed: false, locked: false, fair: false, voting: true, blockSelf:false, minVotes:1, performances: [] };
 }
 
 function rotate(room) {
@@ -32,7 +32,31 @@ function rotate(room) {
 function record(room) {
   if (!room.voting && room.performances[0]) room.performances[0].until = 0;
   const { id, singerName, title } = room.currentSong;
-  room.performances.unshift({ id, singerName, title, until: room.voting ? Date.now() + 60000 : 0, votes: {} });
+  const excluded = room.blockSelf ? room.members.filter(m=>sameSinger(m,singerName)).map(m=>m.id) : [];
+  room.performances.unshift({ id, singerName, title, excluded, blockSelf:!!room.blockSelf, until: room.voting ? room.nextAt : 0, votes: {} });
+}
+
+function sameSinger(member, name) {
+  return member.name.trim().toLowerCase() === name.trim().toLowerCase();
+}
+
+// Bind exclusions to tickets, including singers who reconnect during the break.
+function excluded(performance, member) {
+  return performance.blockSelf && (performance.excluded.includes(member.id) ||
+    sameSinger(member,performance.singerName));
+}
+
+function audience(room) {
+  const p = room.performances[0];
+  if (!p || room.ending !== p.id || !p.until) return null;
+  const scores = Object.values(p.votes);
+  // Retain ballots already cast if a phone leaves. Only count each ticket once.
+  const eligible = new Set(Object.keys(p.votes));
+  for (const m of room.members) {
+    if (m.socketId && !m.removed && !excluded(p,m)) eligible.add(m.id);
+  }
+  return {id:p.id, singer:p.singerName, title:p.title, count:scores.length,
+    eligible:eligible.size, average:scores.length ? scores.reduce((a,b)=>a+b,0)/scores.length : null};
 }
 
 function summary(room) {
@@ -48,9 +72,12 @@ function summary(room) {
   }
   const leaders = [...totals.values()].sort((a,b) => b.sum/b.votes - a.sum/a.votes || b.votes-a.votes);
   const latest = room.performances[0];
-  const poll = room.voting && latest && latest.until > Date.now()
-    ? { id: latest.id, singer: latest.singerName, title: latest.title, remaining: latest.until-Date.now() } : null;
-  return { leaders, poll, managed: room.managed, locked: room.locked, fair: room.fair, voting: room.voting };
+  let poll = null;
+  const now = Date.now();
+  if (room.voting && latest && room.ending === latest.id && latest.until > now) {
+    poll = { ...audience(room), remaining:latest.until-now };
+  }
+  return { leaders, poll, blockSelf:!!room.blockSelf, minVotes:room.minVotes ?? 1, managed: room.managed, locked: room.locked, fair: room.fair, voting: room.voting };
 }
 
 function recap(room) {
@@ -69,7 +96,7 @@ function recap(room) {
     const names = rows.filter(r=>score(r)===best).map(r=>r.name);
     awards.push({label,names,detail:detail(best)});
   }
-  award('Audience choice',leaders,r=>r.sum/r.votes,n=>n.toFixed(1)+' / 5');
+  award('Audience choice',leaders.filter(r=>r.votes >= (room.minVotes ?? 1)),r=>r.sum/r.votes,n=>n.toFixed(1)+' / 5');
   award('Stage star',[...singers.values()],r=>r.count,n=>n+(n===1?' song':' songs'));
   return {
     songs:room.performances.length, singers:singers.size, awards,
@@ -105,11 +132,22 @@ function install(io, socket, getRoom, closeRoom) {
   const active = room => room.members.filter(m => m.socketId);
   function publish(room) {
     cue(io, room);
+    const current = room.performances[0];
+    if (current?.blockSelf && current.id===room.ending) {
+      for (const m of active(room)) {
+        if (sameSinger(m,current.singerName) && !current.excluded.includes(m.id)) current.excluded.push(m.id);
+      }
+    }
     const common = summary(room);
+    if (room.tvSocketId && room.ending && !room.result) {
+      io.to(room.tvSocketId).emit('audience-update',common.poll);
+    }
     const roster = active(room).map(({id,name,role}) => ({id,name,role}));
     for (const m of active(room)) {
       io.to(m.socketId).emit('party', { ...common, id: m.id, role: m.role,
         birthday: m.role === 'host' ? room.birthday : undefined,
+        ineligible: !!common.poll && excluded(room.performances[0],m),
+        rating: common.poll ? room.performances[0].votes[m.id] : undefined,
         voted: !!common.poll && !!room.performances[0].votes[m.id],
         roster: m.role === 'host' ? roster : [] });
     }
@@ -180,7 +218,10 @@ function install(io, socket, getRoom, closeRoom) {
     if (!room || socket.data.member?.role !== 'host') return error('Host access required.');
     const { action, value, id } = data || {};
     if (action === 'end') return closeRoom(room);
-    if (settings.includes(action) && typeof value === 'boolean') {
+    if (action === 'minVotes') {
+      if (!Number.isInteger(value) || value < 1 || value > 10) return error('Choose 1 to 10 votes.');
+      room.minVotes = value;
+    } else if (settings.includes(action) && typeof value === 'boolean') {
       room[action] = value;
       if (action === 'fair') refreshQueue(room);
       if (action === 'voting' && !value && room.performances[0]) room.performances[0].until = 0;
@@ -201,11 +242,12 @@ function install(io, socket, getRoom, closeRoom) {
     const room = getRoom();
     const user = socket.data.member;
     const poll = room?.performances[0];
-    if (!user || !room?.voting || !poll || poll.id !== data?.id || poll.until <= Date.now()
+    if (!user || !room?.voting || !poll || room.ending !== poll.id || poll.id !== data?.id || poll.until <= Date.now()
         || ![1,2,3,4,5].includes(data.stars) || poll.votes[user.id]) return error('Vote closed or already counted.');
+    if (excluded(poll,user)) return error('Singers cannot rate their own performance.');
     poll.votes[user.id] = data.stars;
     publish(room);
   });
   return { publish, admit, refreshQueue };
 }
-module.exports = { install, defaults, rotate, record, cue, recap };
+module.exports = { install, defaults, rotate, record, cue, recap, audience };

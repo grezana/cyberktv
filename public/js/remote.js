@@ -162,6 +162,7 @@ for (const el of document.querySelectorAll('.tgl-row[data-evt],#share-qr-btn,#qu
   el.setAttribute('role', 'button');
 }
 document.addEventListener('keydown', e => {
+  if (byId('poll').open) return;
   if (e.key === 'Tab') {
     const modal = document.querySelector('#detail-modal.show,#qr-modal.show');
     if (!modal) return;

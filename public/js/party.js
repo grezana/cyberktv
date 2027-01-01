@@ -1,10 +1,10 @@
 let access = {};
-let pollTimer;
+
 
 function applyPermissions() {
   const limited = access.managed && access.role === 'guest';
   byId('restricted').hidden = !limited;
-  const controls = '#idle-settings,#gap-controls,#reaction-controls,#mini-play,#mini-next,#ctrl-play,#ctrl-next,#ctrl-vol,#ctrl-mute,#ctrl-scrubber,#modes,.tgl-row[data-evt],#track-tools';
+  const controls = '#idle-settings,#gap-controls,#mini-play,#mini-next,#ctrl-play,#ctrl-next,#ctrl-vol,#ctrl-mute,#ctrl-scrubber,#modes,.tgl-row[data-evt],#track-tools';
   document.querySelectorAll(controls).forEach(el => el.inert = !!limited);
   byId('edit-current').inert = !!limited && appState.currentSong?.owner !== access.id;
   const sorting = !!limited || !!access.fair;
@@ -33,6 +33,8 @@ byId('claim').onsubmit = e => {
 document.querySelectorAll('[data-option]').forEach(el => {
   el.onchange = () => manage(el.dataset.option, null, el.checked);
 });
+for (let n=1;n<=10;n++) byId('min-votes').add(new Option(n+(n===1?' vote':' votes'),n));
+byId('min-votes').onchange = event=>manage('minVotes',null,Number(event.target.value));
 byId('end-room').onclick = () => {
   if (confirm('End this session for everyone? This erases the room queue and audience results.')) manage('end');
 };
@@ -56,6 +58,7 @@ function line(container, label) {
 function renderParty(data) {
   const rosterChanged = JSON.stringify(access.roster) !== JSON.stringify(data.roster);
   access = data;
+  byId('min-votes').value = data.minVotes;
   const host = data.role === 'host';
   byId('my-role').textContent = {host:'Host',guest:'Guest',dj:'DJ'}[data.role];
   byId('room-mode').textContent = (data.locked ? 'Locked · ' : '') + (data.managed ? 'Host & DJ' : 'Open controls');
@@ -74,25 +77,7 @@ function renderParty(data) {
         }));
     }
   }
-  byId('leaders').textContent = data.leaders.length ? '' : 'No votes yet';
-  data.leaders.forEach((entry,i) => {
-    const row = line(byId('leaders'), (i+1) + '. ' + entry.name);
-    row.append('★ ' + (entry.sum / entry.votes).toFixed(1) + ' · ' + entry.votes + (entry.votes === 1 ? ' vote' : ' votes'));
-  });
-  clearTimeout(pollTimer);
-  const poll = byId('poll');
-  poll.hidden = !data.poll;
-  if (data.poll) {
-    const {id,singer,title,remaining} = data.poll;
-    poll.textContent = (data.voted ? 'Vote counted · ' : 'Rate ') + singer + ' · ' + title;
-    if (!data.voted) {
-      const buttons = document.createElement('div');
-      buttons.className = 'party-line';
-      for (let stars=1; stars<=5; stars++) buttons.append(actionButton(stars+' ★', () => socket.emit('rate',{id,stars})));
-      poll.append(buttons);
-    }
-    pollTimer = setTimeout(() => poll.hidden = true, remaining);
-  }
+  renderVoting(data);
   applyPermissions();
 }
 socket.on('party', renderParty);
@@ -102,8 +87,7 @@ socket.on('removed', () => {
 });
 function resetParty() {
   access = {};
-  clearTimeout(pollTimer);
-  byId('poll').hidden = true;
+  renderVoting({leaders:[]});
   byId('pairing').open = false;
   byId('lists').close();
 }

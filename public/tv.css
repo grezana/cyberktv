@@ -84,10 +84,27 @@ h1{font-size:min(5.7vw,10vh);line-height:1.1;letter-spacing:-.042em;font-weight:
 @keyframes clap{0%{transform:scale(0)}22%,48%,74%{transform:scale(1.2) rotate(-10deg)}35%,61%{transform:scale(.78) rotate(10deg)}100%{opacity:0;transform:scale(.5)}}
 #score-overlay.show{display:grid;position:fixed;inset:0;z-index:50;background:#110e21ed;place-items:center;text-align:center}
 [data-mode=clean] #score-overlay.show{display:none}
-.score-card{max-width:90vw}
-.score-singer{font-size:2em;font-weight:750}
-.score-number{font-size:8em;font-weight:850;color:var(--pink);line-height:1.1}
-.score-stars{font-size:2em}
+.score-card{max-width:86vw;min-width:42vw;padding:2em;border:1px solid #ffd09955;border-radius:1.6em;
+ background:radial-gradient(ellipse at 50% 0,#75335a,#20162f 78%);box-shadow:0 1em 5em #03020b88}
+#sc-label{color:#ffd59c;font-weight:800;text-transform:uppercase;letter-spacing:.16em;font-size:.85em}
+.score-singer{font-size:min(5vw,8vh);font-weight:800;margin:.18em auto;line-height:1.1;overflow-wrap:anywhere}
+.score-song{max-width:70vw;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:#e1cce6;margin:auto}
+.score-number{font-size:2.1em;font-weight:800;font-variant-numeric:tabular-nums;margin-top:.5em}
+.score-stars{position:relative;width:max-content;margin:auto;font:3.5em/1.25 "Segoe UI Symbol",sans-serif;color:#655375}
+.score-stars:before{position:absolute;content:'★★★★★';color:#ffcf71;inset:0;clip-path:inset(0 calc(100% - var(--fill)) 0 0)}
+#sc-count{color:#eacfe8;font-size:.95em;font-variant-numeric:tabular-nums}
+body:has(#handoff:not([hidden])) #score-overlay.show:not(.final){inset:auto 4vw 6vh;background:none;font-size:.88em}
+#handoff:not([hidden])~#score-overlay:not(.final) .score-card{display:flex;align-items:center;gap:1em;max-width:88vw;padding:.85em 1.4em}
+#handoff:not([hidden])~#score-overlay:not(.final) .score-song{display:none}
+#handoff:not([hidden])~#score-overlay:not(.final) .score-singer{font-size:1.2em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#handoff:not([hidden])~#score-overlay:not(.final) .score-number{font-size:1.2em;margin:0}
+#handoff:not([hidden])~#score-overlay:not(.final) .score-stars{font-size:1.6em;flex:none}
+#score-overlay.final.show{background:radial-gradient(ellipse at center,#50234c,#100d20 80%)}
+@media(prefers-reduced-motion:no-preference){
+ .score-stars:before{transition:clip-path .3s ease}
+ #score-overlay.final .score-card{animation:arrival .28s ease-out}
+}
+
 @media(prefers-reduced-motion:reduce){.emoji-burst{animation:fade 1s both}#next-title.scroll{animation:none;white-space:normal;width:auto}}
 
 .q-thumb{background:#281e3c}
@@ -113,12 +130,6 @@ h1{font-size:min(5.7vw,10vh);line-height:1.1;letter-spacing:-.042em;font-weight:
 #handoff-singer{display:block;font-size:clamp(32px,5vw,8vh);line-height:1.2;letter-spacing:-.035em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #handoff-title{font-size:1.3em;margin:.4em auto 1em;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
 #handoff-clock{display:inline-block;padding:.45em 1.2em;background:#ff82a7;color:#280e1a;border-radius:2em;font-weight:700;font-variant-numeric:tabular-nums}
-body:has(#handoff:not([hidden])) #score-overlay.show{inset:4vh 12vw auto;background:none;font-size:.82em}
-body:has(#handoff:not([hidden])) .score-card{display:flex;align-items:center;gap:.8em;max-width:74vw}
-body:has(#handoff:not([hidden])) #sc-song{display:none}
-body:has(#handoff:not([hidden])) #sc-singer{font-size:1.25em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-body:has(#handoff:not([hidden])) #sc-number{font-size:2.5em}
-body:has(#handoff:not([hidden])) #sc-stars{font-size:1.2em;white-space:nowrap}
 @keyframes arrival{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 @media(prefers-reduced-motion:reduce){#handoff:not([hidden]){animation:none}#player-wrap{transition:none}}
 

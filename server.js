@@ -101,9 +101,8 @@ function newRoom(code) {
     volume: 80,
     idleVolume: 22,
     ambient: true,
-    reactionVolume: 65,
     gapMs: 4500,
-    showPlaylist: false,
+    showPlaylist: true,
     showQR: true,
     showRoomCode: true,
     showSongDetails: true,
@@ -125,8 +124,9 @@ function publicState(room) {
     volume: room.volume,
     idleVolume: room.idleVolume ?? 22,
     ambient: room.ambient ?? true,
-    reactionVolume: room.reactionVolume ?? 65,
+    reactionVolume: 100,
     gapMs: room.gapMs ?? 4500,
+    audience: room.result || party.audience(room),
     transitionMs: room.ending ? Math.max(0, room.nextAt - Date.now()) : 0,
     showPlaylist: room.showPlaylist,
     showQR: room.showQR,
@@ -169,7 +169,6 @@ const checks = new Map(Object.entries({
   'update-singer': p => songRef(p) && short(p.singerName),
   'seek': p => songRef(p) && seconds(p.time),
   'volume-change': p => Number.isFinite(p.volume),
-  'reaction-volume': p => Number.isInteger(p.volume) && p.volume >= 0 && p.volume <= 100,
   'song-gap': p => [2000, 4500, 8000, 12000].includes(p.ms),
   'emoji-reaction': p => ['👏','❤️','💋','🔥','😂','⭐'].includes(p.emoji),
   'time-update': p => songRef(p) && seconds(p.currentTime) && seconds(p.duration),
@@ -486,13 +485,6 @@ io.on('connection', (socket) => {
     io.to(roomCode).emit('time-update', { currentTime: time, duration: room.duration });
   });
 
-  socket.on('reaction-volume', ({ volume }) => {
-    const room = rooms.get(roomCode);
-    if (!room) return;
-    room.reactionVolume = volume;
-    io.to(roomCode).emit('reaction-volume', { volume });
-  });
-
   socket.on('song-gap', ({ ms }) => {
     const room = rooms.get(roomCode);
     if (!room) return;
@@ -571,25 +563,30 @@ io.on('connection', (socket) => {
   function finish(songId, failed) {
     const room = rooms.get(roomCode);
     if (!isTV || room?.currentSong?.id !== songId || room.advanceTimer) return;
+    room.ending = songId;
+    const ms = failed ? 1500 : (room.gapMs ?? 4500);
+    room.nextAt = Date.now() + ms;
+    room.advanceTimer = setTimeout(() => {
+      if (rooms.get(room.code) !== room || room.ending !== songId) return;
+      const result = party.audience(room);
+      if (!result?.count) return advanceQueue(room.code,songId);
+      // Close voting before the brief final rating. Manual Next bypasses both timers.
+      const revealMs = 2000;
+      room.result = {...result,final:true};
+      room.nextAt = Date.now()+revealMs;
+      room.advanceTimer = setTimeout(()=>advanceQueue(room.code,songId),revealMs);
+      publish(room);
+      io.to(room.code).emit('transition',{songId,ms:revealMs});
+      io.to(room.code).emit('score-reveal',room.result);
+      store.save();
+    }, ms);
     if (failed) {
       room.failedId = songId;
       io.to(roomCode).emit('playback-error', { title: room.currentSong.title });
     } else {
       party.record(room);
       publish(room);
-      const score = Math.floor(Math.random() * 25) + 75;
-      const stars = score >= 95 ? 5 : score >= 88 ? 4 : score >= 80 ? 3 : score >= 75 ? 2 : 1;
-      io.to(roomCode).emit('score-reveal', {
-        singerName: room.currentSong.singerName,
-        songTitle: room.currentSong.title,
-        score,
-        stars,
-      });
     }
-    room.ending = songId;
-    const ms = failed ? 1500 : room.queue.length ? (room.gapMs ?? 4500) : 4500;
-    room.nextAt = Date.now() + ms;
-    room.advanceTimer = setTimeout(() => advanceQueue(room.code, songId), ms);
     party.cue(io, room);
     io.to(roomCode).emit('transition', { songId, ms });
   }
@@ -612,6 +609,7 @@ io.on('connection', (socket) => {
     room.advanceTimer = null;
     room.ending = null;
     room.nextAt = null;
+    room.result = null;
     store.save();
     if (room.failedId !== songId) {
       const song = room.currentSong;
@@ -629,7 +627,7 @@ io.on('connection', (socket) => {
       room.isPlaying = false;
     }
     io.to(code).emit('state-update', publicState(room));
-    party.cue(io, room);
+    publish(room);
   }
 });
 

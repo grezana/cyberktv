@@ -347,6 +347,11 @@ body{
         </div>
       </div>
       <section id="home-reactions"><h2>Cheer on the singer</h2><div></div></section>
+      <section id="home-votes" hidden>
+        <button id="reopen-vote" hidden></button>
+        <h2>Audience leaderboard</h2>
+        <div id="home-leaders"></div>
+      </section>
       <section class="lineup">
         <header><h2>Up next</h2><button id="home-queue">View queue →</button></header>
         <div id="lineup-list"></div>
@@ -383,7 +388,7 @@ body{
         <select id="language"><option value="">All languages</option>
           <option>English</option><option>Mandarin</option><option>Cantonese</option>
           <option>Malay</option><option>Indonesian</option><option>Korean</option>
-          <option>Japanese</option><option>Tagalog</option><option>Thai</option>
+          <option>Japanese</option><option>Burmese (Myanmar)</option><option>Thai</option>
         </select>
       </div>
       <div class="segments" id="library">
@@ -400,7 +405,7 @@ body{
     <div class="panel" id="panel-control">
 
       <div class="control-left"><h1>Remote</h1>
-      <section id="poll" class="party-card" aria-live="polite" hidden></section>
+
       <p id="restricted" class="party-note" hidden>Host and DJ controls only. You can still add songs, react and vote.</p>
       <!-- Now Playing — popup card -->
       <div id="ctrl-np-card" class="empty">
@@ -457,12 +462,6 @@ body{
         <button class="emoji-btn" data-emoji="⭐"><div class="emoji-big">⭐</div><div class="emoji-lbl">Star</div></button>
       </div>
 
-      <div id="reaction-controls">
-        <label for="reaction-level">Reaction volume <output for="reaction-level" id="reaction-value"></output></label>
-        <div><input type="range" id="reaction-level" min="0" max="100" value="65">
-        <button id="reaction-mute" class="mute-btn">Mute</button></div>
-      </div>
-
       <div id="gap-controls">
         <label for="song-gap">Between songs</label>
         <select id="song-gap">
@@ -502,7 +501,7 @@ body{
           <span class="tgl-icon">📋</span>
           <div><div>Queue Sidebar</div><div class="tgl-desc">Side list on TV</div></div>
         </div>
-        <div class="tgl" id="ts-playlist"></div>
+        <div class="tgl on" id="ts-playlist"></div>
       </div>
 
       </div>
@@ -544,6 +543,12 @@ body{
           <label><input type="checkbox" data-option="locked"> Lock new joins</label>
           <label><input type="checkbox" data-option="fair"> Fair singer rotation</label>
           <label><input type="checkbox" data-option="voting"> Audience voting</label>
+          <label><input type="checkbox" data-option="blockSelf"> Block self-voting</label>
+          <p>From the next ballot, phones matching the singer’s name can’t vote. Use distinct names.</p>
+          <label class="party-line">Audience Choice minimum
+            <select id="min-votes" aria-label="Minimum votes per singer for Audience Choice"></select>
+          </label>
+          <p>Total votes per singer across the session. Stage Star counts completed songs.</p>
           <details id="birthday-plan">
             <summary>Birthday celebration</summary>
             <p>Plays once on this date when the TV is idle. Uses the TV’s local date.</p>
@@ -636,6 +641,15 @@ body{
 </dialog>
 <div id="mob-toast" role="status"></div>
 
+<dialog id="poll" class="session-sheet" aria-labelledby="vote-singer" aria-describedby="vote-title">
+  <header><small>Audience vote</small><span id="vote-clock"></span><button id="skip-vote" aria-label="Dismiss voting">×</button></header>
+  <progress id="vote-progress" aria-label="Voting time left"></progress>
+  <h2 id="vote-singer"></h2><p id="vote-title"></p>
+  <div id="vote-stars" role="group" aria-label="Rate this performance"></div>
+  <p id="vote-receipt" role="status"></p>
+  <div id="vote-next"></div>
+  <div id="vote-results" hidden><small>Session leaders</small><div id="vote-leaders"></div></div>
+</dialog>
 <dialog id="recap" class="session-sheet" aria-label="Session summary">
   <small>CyberKTV · Session summary</small><h2>That’s a wrap!</h2>
   <div class="totals"></div><div class="highlights"></div>
@@ -714,7 +728,7 @@ let ctrlScrubbing = false;
 let isReconnecting = false;
 let appState = {
   queue:[], currentSong:null, isPlaying:false, currentTime:0, duration:0,
-  volume:80, showPlaylist:false, showQR:true,
+  volume:80, showPlaylist:true, showQR:true,
   showRoomCode:true, showSongDetails:true, isMuted:false
 };
 const togState = { qrroom:true, songdetails:true, playlist:false };
@@ -1175,7 +1189,7 @@ function resetAndShowJoin() {
   roomCode = null; joinUrl = ''; qrBuilt = false; isReconnecting = false;
   appState = {
     queue:[], currentSong:null, isPlaying:false, currentTime:0, duration:0,
-    volume:80, showPlaylist:false, showQR:true,
+    volume:80, showPlaylist:true, showQR:true,
     showRoomCode:true, showSongDetails:true, isMuted:false
   };
   document.getElementById('code-input').value = '';
@@ -1206,19 +1220,21 @@ socket.on('playlist-visibility', ({ show }) => { appState.showPlaylist = show; s
 socket.on('current-singer-update', ({ singerName }) => {
   if (appState.currentSong) { appState.currentSong.singerName = singerName; updateNP(); }
 });
-socket.on('score-reveal', data => {
-  document.getElementById('ctrl-score-singer').textContent = `${data.singerName} · ${data.songTitle}`;
-  document.getElementById('ctrl-score-val').textContent = data.score;
-  document.getElementById('ctrl-score-stars').textContent = '⭐'.repeat(data.stars) + '☆'.repeat(5 - data.stars);
+function displayRating(data) {
+  if (!data?.final) return;
+  document.getElementById('ctrl-score-singer').textContent = data.singer+' · '+data.title;
+  document.getElementById('ctrl-score-val').textContent = data.average.toFixed(1)+' / 5';
+  document.getElementById('ctrl-score-stars').textContent = data.count+' / '+data.eligible+' voted';
   document.getElementById('ctrl-score').style.display = 'block';
-
-  document.querySelector('.tab-btn[data-tab="control"]').click();
-});
+}
+socket.on('score-reveal', displayRating);
+socket.on('room-joined',({state})=>displayRating(state.audience));
 socket.on('disconnect', () => toast('Connection lost — reconnecting…', 4000));
 </script>
 <script src="/js/Sortable.min.js"></script>
 <script src="/js/stage.js"></script>
 <script src="/js/remote.js"></script>
+<script src="/js/voting.js"></script>
 <script src="/js/party.js"></script>
 <script src="/js/performance.js"></script>
 <script src="/js/session-ui.js"></script>

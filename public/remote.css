@@ -80,7 +80,7 @@
 #admin,#leaders,#saved{border-top:1px solid var(--border);padding-top:8px;margin-top:8px}
 #lists{margin:auto;width:min(94vw,480px);max-height:85dvh;overflow:auto}
 #lists::backdrop{background:#000b}
-#poll button{flex:1;padding-inline:3px}
+
 .language-row{padding:5px 10px;margin-bottom:4px}
 .language-row select{max-width:58%}
 .q-num{white-space:pre-line}

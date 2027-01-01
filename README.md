@@ -27,11 +27,25 @@ Songs stay in request order within each singer's group. Use distinct
 names for different people. The current singer goes last in the next
 round. Turn rotation off to use the arrows and drag handles again.
 
-After a song finishes, **Control** accepts one audience rating per room
-ticket for 60 seconds or until the next performance finishes. Skips and
-playback errors do not start a poll. **Profile** ranks singers by their
-average rating across all votes, breaking ties by vote count. The existing
-random party score is independent of the ratings.
+After a completed song, all connected remotes receive a one-tap ballot during
+the configured break, including the last song. Each room ticket gets one
+rating. Home reopens a dismissed ballot and shows live standings. The ballot
+closes at the deadline, on Next or when the host disables voting. Skips and
+playback errors do not open a poll. The song average covers that performance.
+Home and Profile rank singers by their average across all audience votes.
+Equal averages share a rank. The TV shows the live rating and participation during the countdown. Once
+voting closes, rated songs get a two-second animated reveal before playback
+continues. Manual Next skips the reveal. Unrated songs receive no score.
+Clean display mode keeps the overlay hidden.
+
+Under Profile → Party, the host can block self-votes for subsequent ballots.
+Phones matching the assigned singer name (ignoring case and outer spaces)
+are excluded by ticket. Use distinct names. This is a room convention, not
+identity verification. Participation includes eligible connected tickets
+and any that already voted before leaving. The Audience Choice minimum
+defaults to one vote and can be set to 1–10 total votes per singer across
+the session. The leaderboard includes all rated singers. Stage Star uses
+completed songs regardless of voting.
 
 **Queue → Save playlist** stores the current and upcoming videos on the
 phone. **My playlists** adds a saved list to the current room under your
@@ -68,8 +82,8 @@ YouTube player. The reactions use a separate audio path.
 
 During the final 25 seconds of a video with known duration, the TV shows
 the next singer and title at the top. Oversized titles scroll horizontally.
-The queue sidebar starts hidden in new rooms. Enable it under Remote →
-TV display → Standard. Tablets use side navigation and a queue preview
+New rooms start in Standard mode with room code, QR, song details and
+queue enabled. Change these under Remote → TV display. Tablets use side navigation and a queue preview
 on the Remote screen.
 
 Home opens on join and shows the current performer, upcoming requests,
@@ -85,10 +99,9 @@ and set the TV edge margin. The browser remembers this adjustment.
   to exit. Move the pointer or tap near the upper right to reveal the
   TV controls. The TV requests a screen wake lock in fullscreen where
   available. Fullscreen and wake lock support depend on the browser.
-- **Remote → Reaction volume** starts at 65%. Mute keeps the animations
-  visible. Unmute restores the last nonzero level seen on that phone.
-- **Remote → Between songs** changes the interval after a completed song
-  with another request waiting. Choose 2, 4.5 (default), 8 or 12 seconds.
+- Reactions play at a fixed 100% level.
+- **Remote → Between songs** sets the handoff and voting window to
+  2, 4.5 (default), 8 or 12 seconds.
   The setting takes effect at the next finish. Next starts the queued
   request immediately, even during the countdown. Playback errors still
   advance after 1.5 seconds. Room audio and timing settings use the same

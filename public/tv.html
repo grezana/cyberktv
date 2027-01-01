@@ -87,10 +87,12 @@
 <button id="resume-video" hidden>Tap to start the song</button>
 <div id="score-overlay">
   <div class="score-card">
+    <div id="sc-label">Audience rating</div>
     <div class="score-singer" id="sc-singer"></div>
     <div class="score-song" id="sc-song"></div>
-    <div class="score-number" id="sc-number">0</div>
-    <div class="score-stars" id="sc-stars"></div>
+    <div class="score-number" id="sc-number"></div>
+    <div class="score-stars" id="sc-stars" aria-hidden="true">★★★★★</div>
+    <div id="sc-count"></div>
   </div>
 </div>
 
@@ -137,7 +139,7 @@
 // ─────────────────────────────────────────────────────────
 let audioCtx = null;
 let reactionBus, reactionGain;
-let effectLevel = 65;
+const effectLevel = 100;
 let audioUnlocked = false;
 
 function getCtx() {
@@ -168,11 +170,6 @@ async function unlockAudio() {
     prompt.textContent = 'Sound unavailable · tap to retry';
   }
   if (playerReady && player && state.currentSong && state.isPlaying && !transitionEnd) player.playVideo();
-}
-
-function setReactionVolume(volume) {
-  effectLevel = volume;
-  if (reactionGain) reactionGain.gain.setTargetAtTime(volume / 100, audioCtx.currentTime, 0.015);
 }
 
 const reactionClips = {'👏':'clap','💋':'kiss','❤️':'kiss','😂':'laugh','🔥':'cheer','⭐':'disco'};
@@ -373,7 +370,7 @@ function makeQR(container, size) {
 let state = {
   currentSong: null, isPlaying: false, queue: [],
   volume: 80,
-  showPlaylist: false, showQR: true, showRoomCode: true,
+  showPlaylist: true, showQR: true, showRoomCode: true,
   showSongDetails: true, isMuted: false,
 };
 let roomCode = null;
@@ -410,7 +407,6 @@ function updateCornerBadge() {
 function applyState(s) {
   state = { ...state, ...s };
   document.body.classList.toggle('paused', !!state.currentSong && !state.isPlaying);
-  setReactionVolume(s.reactionVolume ?? 65);
   document.body.classList.toggle('playing', !!state.currentSong);
   state.remaining = s.duration ? s.duration - s.currentTime : Infinity;
 
@@ -507,13 +503,24 @@ function esc(s) {
 }
 
 function showScore(data) {
-  document.getElementById('sc-singer').textContent = data.singerName;
-  document.getElementById('sc-song').textContent   = data.songTitle;
-  document.getElementById('sc-number').textContent = data.score;
-  document.getElementById('sc-stars').textContent  = '⭐'.repeat(data.stars) + '☆'.repeat(5 - data.stars);
+  if (!data || data.id !== state.currentSong?.id) {
+    scoreOverlay.classList.remove('show','final');
+    return;
+  }
+  const final = !!data.final;
+  scoreOverlay.classList.toggle('final',final);
+  document.getElementById('sc-label').textContent = final ? 'Audience rating' : 'Live voting';
+  document.getElementById('sc-singer').textContent = data.singer;
+  document.getElementById('sc-song').textContent = data.title;
+  document.getElementById('sc-count').textContent = data.count+' / '+data.eligible+' voted';
+  document.getElementById('sc-number').textContent = data.count ? data.average.toFixed(1)+' / 5' : 'Waiting for votes';
+  const stars = document.getElementById('sc-stars');
+  stars.style.setProperty('--fill',(data.average || 0)*20+'%');
   scoreOverlay.classList.add('show');
-  showEmojiPop('⭐', 10);
-
+  if (final && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    stars.animate([{clipPath:'inset(0 100% 0 0)'},{clipPath:'inset(0 0 0 0)'}],
+      {duration:700,easing:'ease-out'});
+  }
 }
 
 function showToast(emoji, name) {
@@ -588,7 +595,9 @@ function renderHandoff() {
   document.getElementById('handoff-singer').textContent = next.singerName;
   document.getElementById('handoff-title').textContent = next.title;
   const seconds = Math.ceil((transitionEnd - performance.now()) / 1000);
-  document.getElementById('handoff-clock').textContent = seconds > 0 ? 'Starting in ' + seconds + ' s' : 'Starting…';
+  const voting = scoreOverlay.classList.contains('show') && !scoreOverlay.classList.contains('final');
+  const prefix = voting ? 'Voting closes in ' : 'Starting in ';
+  document.getElementById('handoff-clock').textContent = seconds > 0 ? prefix + seconds + ' s' : 'Starting…';
 }
 function setTransition(ms) {
   clearInterval(transitionTimer);
@@ -602,13 +611,12 @@ function setTransition(ms) {
     updateNextUp();
     resumeVideo.hidden = true;
     transitionTimer = setInterval(renderHandoff, 200);
-  } else scoreOverlay.classList.remove('show');
+  } else scoreOverlay.classList.remove('show','final');
   renderHandoff();
 }
 socket.on('transition', ({ songId, ms }) => {
   if (state.currentSong?.id === songId) setTransition(ms);
 });
-socket.on('reaction-volume', ({ volume }) => setReactionVolume(volume));
 socket.on('display-mode', ({ mode }) => displayMode(mode));
 let session;
 // A newly opened tab may inherit its opener's storage. Only reclaim on reload.
@@ -687,6 +695,7 @@ socket.on('room-created', ({ roomCode: code, token, resumed, advancing, state: s
   if (resumed || state.currentSong) {
     applyState(snapshot);
     setTransition(snapshot.transitionMs);
+    showScore(snapshot.audience);
     if (!advancing) syncPlayer();
   }
   if (!resumed || (!snapshot.currentSong && !snapshot.recent.length)) {
@@ -767,7 +776,8 @@ socket.on('emoji-reaction', ({ emoji, name }) => {
   showToast(emoji, name);
 });
 
-socket.on('score-reveal', showScore);
+socket.on('audience-update',showScore);
+socket.on('score-reveal',showScore);
 
 socket.on('client-joined', ({ name }) => showToast('👋', `${name} joined`));
 socket.on('client-left',   ({ name }) => showToast('👤', `${name} left`));

@@ -96,12 +96,12 @@ test('duplicate end, manual next, stale next and delayed timers advance once', a
   phone.on('score-reveal', () => scores++);
   tv.emit('song-ended', { songId });
   tv.emit('song-ended', { songId });
-  await receive(phone, 'score-reveal');
+  await receive(phone, 'transition');
   phone.emit('next-song', { songId });
   phone.emit('next-song', { songId });
   assert.equal((await receive(phone, 'state-update')).currentSong.id, second);
   await wait(4700);
-  assert.equal(scores, 1);
+  assert.equal(scores, 0);
   assert.equal((await join(phone, code)).currentSong.id, second);
 });
 
@@ -192,13 +192,16 @@ test('seek clamps to duration and ignores stale track controls', async t => {
 
 test('display presets synchronize and preserve manual preferences', async t => {
   const { phone, tv, code } = await room(t);
+  const initial = await join(phone,code);
+  assert.equal(initial.displayMode,'standard');
+  for (const key of ['showPlaylist','showSongDetails','showRoomCode','showQR']) assert.equal(initial[key],true);
   phone.emit('toggle-playlist');
   for (const mode of ['cinema', 'clean', 'standard']) {
     phone.emit('set-display-mode', { mode });
     assert.equal((await receive(tv, 'display-mode')).mode, mode);
     const state = await join(phone, code);
     assert.equal(state.displayMode, mode);
-    assert.equal(state.showPlaylist, true);
+    assert.equal(state.showPlaylist, false);
   }
 });
 
@@ -366,7 +369,7 @@ test('server process restart restores playback, host ticket and locked queue', a
   assert.equal(result.state.queue[0].id,next);
   assert.equal(result.state.displayMode,'clean');
   assert.equal(result.state.gapMs,8000);
-  assert.equal(result.state.reactionVolume,0);
+  assert.equal(result.state.reactionVolume,100);
   assert.equal(result.state.isPlaying,false);
   const newPhone = open(restored);
   newPhone.emit('join-room', {code,ticket,name:'Alex'});
@@ -376,7 +379,7 @@ test('server process restart restores playback, host ticket and locked queue', a
   assert.equal(party.roster.length,1);
 });
 
-test('reaction level and handoff timing are independent, validated and permission checked', async t => {
+test('handoff timing is permission checked and reaction level is fixed', async t => {
   const {tv,phone,code} = await room(t);
   await pair(tv,phone);
   const guest = client(t);
@@ -384,7 +387,6 @@ test('reaction level and handoff timing are independent, validated and permissio
   phone.emit('manage', {action:'managed',value:true});
   await receive(guest,'party');
   for (const [event,payload,bad] of [
-    ['reaction-volume',{volume:32},{volume:101}],
     ['song-gap',{ms:8000},{ms:-2}]
   ]) {
     guest.emit(event,payload);
@@ -395,7 +397,7 @@ test('reaction level and handoff timing are independent, validated and permissio
     assert.deepEqual(await receive(tv,event),payload);
   }
   const snapshot = await join(guest,code);
-  assert.equal(snapshot.reactionVolume,32);
+  assert.equal(snapshot.reactionVolume,100);
   assert.equal(snapshot.volume,80);
   assert.equal(snapshot.gapMs,8000);
 });
@@ -557,4 +559,118 @@ test('TV, remote and install icons resolve with the declared dimensions', async 
     const bytes = Buffer.from(await response.arrayBuffer());
     assert.equal(bytes.readUInt32BE(16)+'x'+bytes.readUInt32BE(20),sizes);
   }
+});
+
+test('ballot follows the TV break for all members and closes on manual advance', async t=>{
+  const {tv,phone,code}=await room(t);
+  const songId=await add(phone,'First');
+  const next=await add(phone,'Next');
+  phone.emit('song-gap',{ms:8000});
+  await receive(tv,'song-gap');
+  tv.emit('song-ended',{songId});
+  const {poll}=await receive(phone,'party');
+  assert.equal(poll.title,'First');
+  assert.ok(poll.remaining>7000 && poll.remaining<=8000);
+  const other=client(t);
+  const sync=receive(other,'party');
+  await join(other,code);
+  assert.equal((await sync).poll.id,songId);
+  const closed=receive(other,'party');
+  phone.emit('next-song',{songId});
+  assert.equal((await receive(phone,'state-update')).currentSong.id,next);
+  assert.equal((await closed).poll,null);
+  other.emit('rate',{id:songId,stars:4});
+  assert.match((await receive(other,'request-error')).error,/closed/);
+});
+
+test('final song has a bounded ballot and disabled voting stays closed',async t=>{
+  const {tv,phone}=await room(t);
+  await pair(tv,phone);
+  phone.emit('song-gap',{ms:2000});
+  await receive(tv,'song-gap');
+  const songId=await add(phone,'Final');
+  tv.emit('song-ended',{songId});
+  const {poll}=await receive(phone,'party');
+  assert.ok(poll.remaining>0 && poll.remaining<=2000);
+  assert.equal((await receive(phone,'party')).poll,null);
+  phone.emit('rate',{id:songId,stars:5});
+  await receive(phone,'request-error');
+  phone.emit('manage',{action:'voting',value:false});
+  await receive(phone,'party');
+  const again=await add(phone,'Encore');
+  tv.emit('song-ended',{songId:again});
+  assert.equal((await receive(phone,'party')).poll,null);
+});
+
+test('TV final score uses real votes, freezes and advances once',async t=>{
+  const {tv,phone,code}=await room(t);
+  const other=client(t);
+  await join(other,code);
+  phone.emit('song-gap',{ms:2000});
+  await receive(tv,'song-gap');
+  const songId=await add(phone,'Song');
+  const second=await add(phone,'Next');
+  tv.emit('song-ended',{songId});
+  const open=await receive(phone,'party');
+  assert.equal(open.poll.eligible,2);
+  assert.equal(open.poll.average,null);
+  phone.emit('rate',{id:songId,stars:4});
+  await receive(phone,'party');
+  const updated=receive(tv,'audience-update');
+  other.emit('rate',{id:songId,stars:5});
+  const live=await updated;
+  assert.equal(live.count,2);
+  assert.equal(live.average,4.5);
+  const result=await receive(tv,'score-reveal');
+  assert.equal(result.average,4.5);
+  assert.equal(result.final,true);
+  const late=client(t);
+  const snapshot=await join(late,code);
+  assert.deepEqual(snapshot.audience,result);
+  late.emit('rate',{id:songId,stars:1});
+  await receive(late,'request-error');
+  assert.equal((await receive(tv,'state-update')).currentSong.id,second);
+});
+
+test('host-only fairness settings exclude singer tickets, keep the requester and enforce award minimum',async t=>{
+  const {tv,phone,code}=await room(t);
+  await pair(tv,phone);
+  const other=client(t);
+  const joined=receive(phone,'party');
+  other.emit('join-room',{code,name:'Sam'});
+  const {ticket}=await receive(other,'room-joined');
+  await joined;
+  other.emit('manage',{action:'blockSelf',value:true});
+  await receive(other,'request-error');
+  phone.emit('manage',{action:'minVotes',value:0});
+  await receive(phone,'request-error');
+  phone.emit('manage',{action:'blockSelf',value:true});
+  await receive(phone,'party');
+  phone.emit('manage',{action:'minVotes',value:2});
+  await receive(phone,'party');
+  const {id}=await phone.timeout(2000).emitWithAck('add-song',{videoId,title:'Song',singerName:'sAM'});
+  tv.emit('song-ended',{songId:id});
+  const open=await receive(other,'party');
+  assert.equal(open.ineligible,true);
+  assert.equal(open.poll.eligible,1);
+  other.emit('rate',{id,stars:5});
+  await receive(other,'request-error');
+  const left=receive(phone,'party');
+  other.disconnect();
+  await left;
+  const back=client(t);
+  const returned=receive(phone,'party');
+  const rejoined=receive(back,'party');
+  back.emit('join-room',{code,name:'Another name',ticket});
+  await returned;
+  assert.equal((await rejoined).ineligible,true);
+  back.emit('rate',{id,stars:5});
+  await receive(back,'request-error');
+  phone.emit('rate',{id,stars:4});
+  const vote=await receive(phone,'party');
+  assert.equal(vote.rating,4);
+  phone.emit('manage',{action:'end'});
+  const recap=await receive(phone,'room-closed');
+  assert.equal(recap.votes,1);
+  assert.deepEqual(recap.awards.map(a=>a.label),['Stage star']);
 });
