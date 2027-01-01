@@ -4,7 +4,7 @@ let pollTimer;
 function applyPermissions() {
   const limited = access.managed && access.role === 'guest';
   byId('restricted').hidden = !limited;
-  const controls = '#mini-play,#mini-next,#ctrl-play,#ctrl-next,#ctrl-vol,#ctrl-mute,#ctrl-scrubber,#modes,.tgl-row[data-evt],#track-tools';
+  const controls = '#idle-settings,#gap-controls,#reaction-controls,#mini-play,#mini-next,#ctrl-play,#ctrl-next,#ctrl-vol,#ctrl-mute,#ctrl-scrubber,#modes,.tgl-row[data-evt],#track-tools';
   document.querySelectorAll(controls).forEach(el => el.inert = !!limited);
   byId('edit-current').inert = !!limited && appState.currentSong?.owner !== access.id;
   const sorting = !!limited || !!access.fair;

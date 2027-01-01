@@ -1,6 +1,6 @@
 const { randomUUID, randomInt } = require('node:crypto');
 
-const controls = new Set(['place-song','move-song','play-pause','next-song','seek','volume-change',
+const controls = new Set(['place-song','move-song','play-pause','next-song','seek','volume-change','reaction-volume','song-gap','idle-settings',
   'set-display-mode','toggle-playlist','toggle-qr-room','toggle-song-details','mute-toggle']);
 const settings = ['managed','locked','fair','voting'];
 
@@ -30,9 +30,9 @@ function rotate(room) {
 }
 
 function record(room) {
-  if (!room.voting) return;
+  if (!room.voting && room.performances[0]) room.performances[0].until = 0;
   const { id, singerName, title } = room.currentSong;
-  room.performances.unshift({ id, singerName, title, until: Date.now() + 60000, votes: {} });
+  room.performances.unshift({ id, singerName, title, until: room.voting ? Date.now() + 60000 : 0, votes: {} });
 }
 
 function summary(room) {
@@ -53,14 +53,63 @@ function summary(room) {
   return { leaders, poll, managed: room.managed, locked: room.locked, fair: room.fair, voting: room.voting };
 }
 
+function recap(room) {
+  const singers = new Map();
+  for (const {singerName} of room.performances) {
+    const key = singerName.trim().toLowerCase();
+    const singer = singers.get(key) || {name:singerName, count:0};
+    singer.count++;
+    singers.set(key,singer);
+  }
+  const leaders = summary(room).leaders;
+  const awards = [];
+  function award(label, rows, score, detail) {
+    if (!rows.length) return;
+    const best = rows.reduce((n,r)=>Math.max(n,score(r)),0);
+    const names = rows.filter(r=>score(r)===best).map(r=>r.name);
+    awards.push({label,names,detail:detail(best)});
+  }
+  award('Audience choice',leaders,r=>r.sum/r.votes,n=>n.toFixed(1)+' / 5');
+  award('Stage star',[...singers.values()],r=>r.count,n=>n+(n===1?' song':' songs'));
+  return {
+    songs:room.performances.length, singers:singers.size, awards,
+    stars:leaders.slice(0,3), votes:leaders.reduce((n,r)=>n+r.votes,0),
+    reactions:room.reactions || 0, highlights:[...singers.values()].sort((a,b)=>b.count-a.count).slice(0,3)
+  };
+}
+// Cues follow the live assignment. Never persist socket IDs or notify every
+// guest who happens to have the same display name.
+const cues = new WeakMap();
+function cue(io, room) {
+  const next = room.queue[0];
+  const left = room.duration - room.currentTime;
+  const due = room.ending || (room.duration > 0 && left > 0 && left <= 25);
+  let target;
+  if (next && room.currentSong && due) {
+    const matches = room.members.filter(m => !m.removed && (m.socketId || m.push) && m.name.toLowerCase() === next.singerName.toLowerCase());
+    const singer = matches.find(m => m.id === next.owner) || (matches.length === 1 && matches[0]);
+    if (singer?.socketId) target = { socketId: singer.socketId, songId: next.id };
+    if (singer?.push && (!singer.socketId || singer.background) && room.tvSocketId && !room.ending) {
+      io.pushService?.send(room, singer, next);
+    }
+  }
+  const prior = cues.get(room);
+  if (prior?.socketId === target?.socketId && prior?.songId === target?.songId) return;
+  if (prior) io.to(prior.socketId).emit('singer-cue', null);
+  if (target) io.to(target.socketId).emit('singer-cue', { songId: next.id, title: next.title });
+  cues.set(room, target);
+}
+
 function install(io, socket, getRoom, closeRoom) {
   const error = message => socket.emit('request-error', { error: message, event: 'party' });
   const active = room => room.members.filter(m => m.socketId);
   function publish(room) {
+    cue(io, room);
     const common = summary(room);
     const roster = active(room).map(({id,name,role}) => ({id,name,role}));
     for (const m of active(room)) {
       io.to(m.socketId).emit('party', { ...common, id: m.id, role: m.role,
+        birthday: m.role === 'host' ? room.birthday : undefined,
         voted: !!common.poll && !!room.performances[0].votes[m.id],
         roster: m.role === 'host' ? roster : [] });
     }
@@ -68,6 +117,7 @@ function install(io, socket, getRoom, closeRoom) {
   function refreshQueue(room) {
     rotate(room);
     io.to(room.code).emit('queue-update', { queue: room.queue });
+    cue(io, room);
   }
   function admit(room, token, name) {
     let member = room.members.find(m => m.token === token && typeof token === 'string');
@@ -139,6 +189,7 @@ function install(io, socket, getRoom, closeRoom) {
       if (!target) return error('Guest is no longer available.');
       if (action === 'remove') {
         target.removed = true;
+        delete target.push;
         const other = io.sockets.sockets.get(target.socketId);
         other?.emit('removed');
         other?.leaveParty();
@@ -157,4 +208,4 @@ function install(io, socket, getRoom, closeRoom) {
   });
   return { publish, admit, refreshQueue };
 }
-module.exports = { install, defaults, rotate, record };
+module.exports = { install, defaults, rotate, record, cue, recap };

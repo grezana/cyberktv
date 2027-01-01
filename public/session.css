@@ -1,0 +1,54 @@
+/* Shared status and end-of-session views */
+#network{color:#cfc9dd;font-size:.76rem;white-space:nowrap;font-variant-numeric:tabular-nums}
+#network::before{content:'';display:inline-block;width:.55em;height:.55em;border-radius:50%;margin-right:.48em;background:#65ebbb}
+#network[data-level=fair]::before{background:#ffc268}
+#network[data-level=bad]::before{background:#ff6277}
+#room-chip i{display:none}
+#room-chip{padding-inline:10px}
+@media(max-width:420px){
+  .topbar{gap:5px;padding-inline:11px}
+  .topbar .wordmark{font-size:1.12rem}
+  #network{font-size:.67rem}
+  #room-chip{font-size:.75rem}
+}
+#idle-settings summary,#birthday-plan summary{list-style:none}
+#idle-settings input[type=range]{width:100%;accent-color:var(--a1);height:28px}
+#birthday-plan input{width:100%;margin-bottom:8px;display:block}
+#birthday-plan{padding-block:5px;border-block:1px solid var(--border);margin-bottom:12px}
+#push-switch:disabled{opacity:.5}
+.session-sheet{position:fixed;inset:0;margin:auto;padding:clamp(18px,3vw,56px);border:1px solid #ffffff29;
+  width:min(92vw,38em);max-height:90dvh;border-radius:24px;background:linear-gradient(135deg,#2d1b39,#181524 75%);
+  color:#fff;box-shadow:0 32px 110px #0009;overflow:auto;overflow-wrap:anywhere;font:inherit}
+.session-sheet::backdrop{background:#090713cd;backdrop-filter:blur(12px)}
+.session-sheet small,.highlights strong{display:block;color:#ff9ab7;font-weight:700;letter-spacing:.035em}
+.session-sheet h2{font-size:1.8em;letter-spacing:-.04em;margin:.25em 0 .65em}
+.session-sheet button{font:inherit;background:#ffffff0d;color:white;padding:.65em 1em;border-radius:12px;cursor:pointer;border:1px solid #ffffff28;margin:.45em .35em 0 0}
+.session-sheet>button:last-child{background:#ff87ab;color:#290f20;font-weight:700}
+.session-sheet .totals{display:grid;grid-template-columns:repeat(4,1fr);gap:.6em}
+.totals div{border-radius:14px;background:#ffffff09;padding:1em .4em;color:#cfc7db;text-align:center;font-size:.86em}
+.totals strong{display:block;color:white;font-size:2.2em}
+.highlights p{margin:1em 0}
+#room-options button{width:100%;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#checks{display:grid;grid-template-columns:1fr 1.65fr;gap:.35em 1em;margin-bottom:1em;font-size:.85em}
+#checks dt{color:#c8bbd9}
+@media(max-width:540px){.totals{grid-template-columns:repeat(2,1fr)!important}}
+#idle-screen #network{position:absolute;bottom:4vh;right:4vw;font-size:.84em}
+#idle-screen{overflow:hidden;isolation:isolate}
+.lights{display:none;position:absolute;z-index:-1;inset:-28%;pointer-events:none;
+ background:radial-gradient(ellipse at 22% 30%,#ff468345,transparent 40%),
+ radial-gradient(ellipse at 68% 8%,#7451e450,transparent 44%),radial-gradient(ellipse at 86% 86%,#d8549844,transparent 45%);
+ animation:aurora 19s ease-in-out alternate infinite}
+.ambient .lights{display:block}
+.lights:after,.lights:before{content:'';position:absolute;inset:0;background:radial-gradient(circle,#ffbed75c 1.5px,transparent 2.8px) 0 0/9vw 8vw;
+  animation:glints 23s linear infinite;mask-image:linear-gradient(110deg,#000,transparent 80%)}
+.lights:before{background-size:14vw 12vw;animation-duration:35s;animation-direction:reverse;opacity:.55}
+@keyframes aurora{from{transform:translate3d(-5%,3%,0) rotate(-8deg)}to{transform:translate3d(8%,-7%,0) rotate(12deg)}}
+@keyframes glints{to{transform:translateY(-24vw)}}
+#birthday-stage:not([hidden]){grid-column:1;grid-row:1;text-align:center;max-width:45vw;overflow-wrap:anywhere;animation:bloom .6s ease-out}
+#birthday-stage span{font-size:min(3.6vw,6vh);font-weight:750}
+#birthday-stage strong{display:block;color:#ff98bc;font-size:min(5vw,9vh);letter-spacing:-.04em;line-height:1.05}
+#birthday-stage::before{content:'🎂';display:block;font-size:15vmin}
+.celebrating #stage{display:none}
+@keyframes bloom{from{opacity:0;transform:scale(.9)}to{opacity:1;transform:none}}
+@media(max-aspect-ratio:1/1){#idle-screen #network{bottom:8vh}#birthday-stage:not([hidden]){max-width:90vw}}
+@media(prefers-reduced-motion:reduce){.lights,.lights:before,.lights:after,#birthday-stage:not([hidden]){animation:none}}

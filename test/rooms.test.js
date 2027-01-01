@@ -329,7 +329,7 @@ test('server process restart restores playback, host ticket and locked queue', a
   t.after(async () => {
     clients.forEach(c=>c.disconnect());
     await stop();
-    for (const f of [file,file+'.tmp']) if (fs.existsSync(f)) fs.unlinkSync(f);
+    for (const f of fs.readdirSync(dir)) fs.unlinkSync(path.join(dir,f));
     fs.rmdirSync(dir);
   });
   const url = await start();
@@ -344,6 +344,8 @@ test('server process restart restores playback, host ticket and locked queue', a
   const songId = await add(phone,'First');
   const next = await add(phone,'Next');
   phone.emit('set-display-mode',{mode:'clean'});
+  phone.emit('reaction-volume',{volume:0});
+  phone.emit('song-gap',{ms:8000});
   phone.emit('play-pause');
   await receive(phone, 'playback-update');
   tv.emit('time-update',{songId,currentTime:65,duration:250});
@@ -363,6 +365,8 @@ test('server process restart restores playback, host ticket and locked queue', a
   assert.equal(result.state.currentSong.id,songId);
   assert.equal(result.state.queue[0].id,next);
   assert.equal(result.state.displayMode,'clean');
+  assert.equal(result.state.gapMs,8000);
+  assert.equal(result.state.reactionVolume,0);
   assert.equal(result.state.isPlaying,false);
   const newPhone = open(restored);
   newPhone.emit('join-room', {code,ticket,name:'Alex'});
@@ -370,4 +374,167 @@ test('server process restart restores playback, host ticket and locked queue', a
   assert.equal(party.role,'host');
   assert.equal(party.locked,true);
   assert.equal(party.roster.length,1);
+});
+
+test('reaction level and handoff timing are independent, validated and permission checked', async t => {
+  const {tv,phone,code} = await room(t);
+  await pair(tv,phone);
+  const guest = client(t);
+  await join(guest,code);
+  phone.emit('manage', {action:'managed',value:true});
+  await receive(guest,'party');
+  for (const [event,payload,bad] of [
+    ['reaction-volume',{volume:32},{volume:101}],
+    ['song-gap',{ms:8000},{ms:-2}]
+  ]) {
+    guest.emit(event,payload);
+    assert.match((await receive(guest,'request-error')).error,/host/);
+    phone.emit(event,bad);
+    await receive(phone,'request-error');
+    phone.emit(event,payload);
+    assert.deepEqual(await receive(tv,event),payload);
+  }
+  const snapshot = await join(guest,code);
+  assert.equal(snapshot.reactionVolume,32);
+  assert.equal(snapshot.volume,80);
+  assert.equal(snapshot.gapMs,8000);
+});
+
+test('cue goes to assigned singer at 25 seconds and clears on seek and queue changes', async t => {
+  const {tv,phone,code} = await room(t);
+  const sam = client(t);
+  sam.emit('join-room',{code,name:'Sam'});
+  await receive(sam,'room-joined');
+  const current = await add(phone,'First');
+  const {id} = await phone.timeout(2000).emitWithAck('add-song',{videoId,title:'Second',singerName:'Sam'});
+  const wrong = [];
+  phone.on('singer-cue', data => wrong.push(data));
+  const cues = [];
+  sam.on('singer-cue',data=>cues.push(data));
+  function tick(currentTime) { tv.emit('time-update',{songId:current,currentTime,duration:100}); }
+  tick(74);
+  await receive(sam,'time-update');
+  assert.equal(cues.length,0);
+  tick(75);
+  assert.deepEqual(await receive(sam,'singer-cue'),{songId:id,title:'Second'});
+  tick(76);
+  phone.emit('seek',{songId:current,time:5});
+  assert.equal(await receive(sam,'singer-cue'),null);
+  assert.equal(cues.length,2);
+  tick(85);
+  await receive(sam,'singer-cue');
+  assert.equal(wrong.length,0);
+  const alert = receive(phone,'singer-cue');
+  const cancel = receive(sam,'singer-cue');
+  phone.emit('update-singer',{songId:id,singerName:'Alex'});
+  assert.equal(await cancel,null);
+  assert.equal((await alert).songId,id);
+  phone.emit('remove-song',{songId:id});
+  assert.equal(await receive(phone,'singer-cue'),null);
+});
+
+test('short handoff has a live queue, remaining time on sync and one advance', async t => {
+  const {tv,phone,code} = await room(t);
+  const songId = await add(phone,'First');
+  const next = await add(phone,'Next');
+  const last = await add(phone,'Last');
+  phone.emit('song-gap',{ms:2000});
+  await receive(tv,'song-gap');
+  tv.emit('song-ended',{songId});
+  assert.deepEqual(await receive(phone,'transition'),{songId,ms:2000});
+  phone.emit('remove-song',{songId:next});
+  const state = await join(phone,code);
+  assert.ok(state.transitionMs>0 && state.transitionMs<=2000);
+  assert.equal(state.queue[0].id,last);
+  const playing = await receive(phone,'state-update');
+  assert.equal(playing.currentSong.id,last);
+  assert.equal(playing.transitionMs,0);
+});
+
+function scratch(t) {
+  const fs = require('node:fs');
+  const dir = fs.mkdtempSync(require('node:path').join(require('node:os').tmpdir(),'ktv-test-'));
+  t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+  return dir;
+}
+
+test('damaged primary recovers from mirror and ended rooms leave all checkpoints', t=>{
+  const fs = require('node:fs');
+  const file = scratch(t)+'/rooms.json';
+  const {openStore} = require('../sessions');
+  const rooms = new Map([['TEST',{code:'TEST',token:'a',tvSocketId:'x',members:[],queue:[],recent:[],performances:[]}]]);
+  openStore(rooms,file).close();
+  fs.writeFileSync(file,'[');
+  rooms.clear();
+  const store = openStore(rooms,file);
+  t.after(()=>store.close());
+  assert.ok(store.status.recovered);
+  assert.ok(rooms.has('TEST'));
+  rooms.clear();
+  store.flush('TEST');
+  for (const suffix of ['','.bak','.bak.0']) assert.deepEqual(JSON.parse(fs.readFileSync(file+suffix)),[]);
+});
+
+test('push creates one signed request per song without contacting a provider',async t=>{
+  const webpush = require('web-push');
+  const {createPush} = require('../push');
+  const member = {};
+  const room = {code:'TEST',members:[member]};
+  const requests = [];
+  const service = createPush(scratch(t),new Map([['TEST',room]]),{save(){}},{
+    async sendNotification(...args){requests.push(webpush.generateRequestDetails(...args));}
+  });
+  const keys = {auth:require('node:crypto').randomBytes(16).toString('base64url'),p256dh:webpush.generateVAPIDKeys().publicKey};
+  assert.equal(service.subscribe(member,{endpoint:'https://localhost/',keys}),false);
+  assert.ok(service.subscribe(member,{endpoint:'https://fcm.googleapis.com/fcm/send/fixture',keys}));
+  for(let i=0;i<2;i++) await service.send(room,member,{id:'1',title:'Song'});
+  assert.equal(requests.length,1);
+  assert.equal(Number(requests[0].headers.TTL),25);
+});
+
+test('only dormant TVs with valid credentials appear in recovery',async t=>{
+  const {tv,code,token} = await room(t);
+  const picker = client(t);
+  const lookup = token=>picker.timeout(2000).emitWithAck('saved-rooms',[{code,token}]);
+  assert.deepEqual(await lookup(token),[]);
+  tv.disconnect();
+  await wait(100);
+  assert.deepEqual(await lookup('invalid'),[]);
+  assert.equal((await lookup(token))[0].code,code);
+});
+
+test('birthday plays once per plan and idle settings reach the TV',async t=>{
+  const {tv,phone} = await room(t);
+  await pair(tv,phone);
+  phone.emit('idle-settings',{volume:9,ambient:false});
+  assert.deepEqual(await receive(tv,'idle-settings'),{idleVolume:9,ambient:false});
+  phone.emit('birthday',{name:'Sam',date:'2027-01-01'});
+  const plan = await receive(tv,'birthday-plan');
+  let count = 0;
+  tv.on('celebrate',()=>count++);
+  tv.emit('birthday-due',plan.id);
+  tv.emit('birthday-due',plan.id);
+  assert.equal((await receive(tv,'celebrate')).name,'Sam');
+  await wait(100);
+  assert.equal(count,1);
+});
+
+test('awards honor ties, count completed songs without votes and skip empty categories',()=>{
+  const {recap} = require('../party');
+  const room = {performances:[]};
+  assert.deepEqual(recap(room).awards,[]);
+  room.performances.push({singerName:'Sam',votes:{}},{singerName:'Alex',votes:{}});
+  assert.deepEqual(recap(room).awards,[{label:'Stage star',names:['Sam','Alex'],detail:'1 song'}]);
+  room.performances[0].votes = {a:5};
+  room.performances.push({singerName:'Alex',votes:{a:5,b:5}});
+  const result = recap(room);
+  assert.deepEqual(result.awards[0].names.sort(),['Alex','Sam']);
+  assert.deepEqual(result.awards[1].names,['Alex']);
+  assert.equal(result.votes,3);
+});
+
+test('kiss reaction reaches the TV',async t=>{
+  const {tv,phone}=await room(t);
+  phone.emit('emoji-reaction',{emoji:'💋'});
+  assert.equal((await receive(tv,'emoji-reaction')).emoji,'💋');
 });

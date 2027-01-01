@@ -277,6 +277,8 @@ body{
 </style>
 <link rel="stylesheet" href="/remote.css">
 <link rel="stylesheet" href="/layout.css">
+<link rel="stylesheet" href="/session.css">
+<link rel="stylesheet" href="/stage.css">
 </head>
 <body >
 <div id="app">
@@ -294,7 +296,7 @@ body{
 
 <!-- ══ JOIN SCREEN ════════════════════════ -->
 <div id="join-screen">
-  <div class="join-art"><div class="wordmark"><i></i>Cyber<span>KTV</span></div><img src="/mic.svg" alt=""></div>
+  <div class="soundscape" aria-hidden="true"></div><div class="join-art"><div class="wordmark"><i></i>Cyber<span>KTV</span></div><img src="/mic.svg" alt=""></div>
   <form class="join-card" onsubmit="return false">
     <h2>Join a room</h2>
     <div class="field">
@@ -314,12 +316,44 @@ body{
 <!-- ══ MAIN SCREEN ════════════════════════ -->
 <div id="main-screen">
   <header class="topbar"><div class="wordmark"><i></i>Cyber<span>KTV</span></div>
+    <div id="network" title="Room connection"></div>
     <button id="room-chip" aria-label="Share room QR code"><i></i><span id="room-label"></span></button>
   </header>
+  <aside id="turn-alert" role="status" hidden>
+    <div><strong id="turn-heading"></strong><span id="turn-song"></span></div>
+    <button id="turn-dismiss" aria-label="Dismiss next singer alert">×</button>
+  </aside>
   <div id="tab-panels">
 
     <!-- QUEUE -->
-    <div class="panel active" id="panel-queue">
+    <div class="panel active" id="panel-home">
+      <div class="home-left">
+        <div class="spotlight">
+          <div class="soundscape" aria-hidden="true"></div>
+          <img src="/mic.svg" alt="">
+          <div class="live-label"><i></i><span id="live-status">Stage open</span></div>
+          <h1 id="live-title">Your turn to sing</h1>
+          <p id="live-name"></p>
+          <button id="discover">Find a song <span>↗</span></button>
+        </div>
+        <h2>Your library</h2>
+        <div class="quick-links">
+          <button id="home-liked"><svg viewBox="0 0 24 24"><path d="M12 21 3 12C-2 5 7 0 12 6 17 0 26 5 21 12Z"/></svg>Favorites</button>
+          <button id="home-history"><svg viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 2 7M3 5v6h6m3-4v6l4 2"/></svg>Recent</button>
+          <button id="home-lists"><svg viewBox="0 0 24 24"><path d="M2 5h12M2 10h10M2 15h6m9 3V5l5 2M17 18a3 3 0 1 1-6 0 3 3 0 1 1 6 0"/></svg>Playlists</button>
+        </div>
+      </div>
+      <section id="home-reactions"><h2>Cheer on the singer</h2><div></div></section>
+      <section class="lineup">
+        <header><h2>Up next</h2><button id="home-queue">View queue →</button></header>
+        <div id="lineup-list"></div>
+        <div class="room-actions">
+          <button id="invite">Invite guests</button>
+          <button id="party-shortcut">Party controls</button>
+        </div>
+      </section>
+    </div>
+    <div class="panel" id="panel-queue">
       <h1>Queue</h1><div class="tools"><button id="save-list">Save playlist</button><button id="open-lists">My playlists</button></div>
       <header class="queue-head"><strong id="queue-summary">Up next</strong><span id="wait"></span></header>
       <div id="queue-list">
@@ -354,6 +388,7 @@ body{
         <button data-source="favorites">♥ Favorites</button>
         <button data-source="recent">Recent</button>
       </div>
+      <div id="queries" hidden aria-label="Recent searches"></div>
       <div id="search-status" role="status">Search for songs or paste a YouTube URL above</div>
       <div id="search-results"></div>
     </div>
@@ -389,9 +424,9 @@ body{
       <div class="tools"><button id="edit-current">Edit singer</button><button id="save-current">♡ Favorite</button></div>
       <!-- Playback -->
       <div class="pb-row">
-        <button class="pb-btn play" id="ctrl-play">▶</button>
-        <button class="pb-btn" id="ctrl-next" aria-label="Next song" style="font-size:1rem">⏭</button>
-        <button class="pb-btn reconnect" id="ctrl-reconnect">⟳ Sync</button>
+        <button class="pb-btn reconnect" id="ctrl-reconnect"><svg aria-hidden="true" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M20 10a8 8 0 1 0 0 5M20 4v6h-6"/></svg>Sync</button>
+        <button class="pb-btn play" id="ctrl-play" aria-label="Play"><svg aria-hidden="true" viewBox="0 0 24 24"><path class="play-icon" d="M6 4.8Q6 2.7 8 3.8L20 11Q21.6 12 20 13L8 20.2Q6 21.3 6 19.2Z"/><g class="pause-icon"><rect x="5" y="4" width="5" height="16" rx="1.5"/><rect x="14" y="4" width="5" height="16" rx="1.5"/></g></svg></button>
+        <button class="pb-btn" id="ctrl-next" aria-label="Next song"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 5Q4 3 6 4L16 11Q17.5 12 16 13L6 20Q4 21 4 19Z"/><rect x="17" y="4" width="3.5" height="16" rx="1.5"/></svg>Next</button>
       </div>
 
       <!-- Volume + Mute -->
@@ -402,6 +437,13 @@ body{
         <button class="mute-btn" id="ctrl-mute">🔇 Mute</button>
       </div>
 
+      <div id="gap-controls">
+        <label for="song-gap">Between songs</label>
+        <select id="song-gap">
+          <option value="2000">Quick · 2 s</option><option value="4500" selected>Standard · 4.5 s</option>
+          <option value="8000">Relaxed · 8 s</option><option value="12000">Extra time · 12 s</option>
+        </select>
+      </div>
       <!-- Score -->
       </div><div class="control-right">
       <div id="ctrl-score">
@@ -414,12 +456,24 @@ body{
       <div class="s-hdr" style="border-top:none;padding-top:4px">Reactions</div>
       <div class="emoji-row">
         <button class="emoji-btn" data-emoji="👏"><div class="emoji-big">👏</div><div class="emoji-lbl">Applause</div></button>
-        <button class="emoji-btn" data-emoji="❤️"><div class="emoji-big">❤️</div><div class="emoji-lbl">Love</div></button>
+        <button class="emoji-btn" data-emoji="💋"><div class="emoji-big">💋</div><div class="emoji-lbl">Kiss</div></button>
         <button class="emoji-btn" data-emoji="🔥"><div class="emoji-big">🔥</div><div class="emoji-lbl">Fire</div></button>
         <button class="emoji-btn" data-emoji="😂"><div class="emoji-big">😂</div><div class="emoji-lbl">LoL</div></button>
         <button class="emoji-btn" data-emoji="⭐"><div class="emoji-big">⭐</div><div class="emoji-lbl">Star</div></button>
       </div>
 
+      <div id="reaction-controls">
+        <label for="reaction-level">Reaction volume <output for="reaction-level" id="reaction-value"></output></label>
+        <div><input type="range" id="reaction-level" min="0" max="100" value="65">
+        <button id="reaction-mute" class="mute-btn">Mute</button></div>
+      </div>
+
+      <details class="party-card" id="idle-settings">
+        <summary>Idle music &amp; lighting</summary>
+        <label for="idle-volume">Music volume <output id="idle-percent">22%</output></label>
+        <input id="idle-volume" type="range" min="0" max="100" value="22">
+        <label><input id="ambient" type="checkbox" checked> Animated background</label>
+      </details>
       <!-- TV Display Toggles -->
       <div class="s-hdr">TV display</div>
       <div class="segments" id="modes">
@@ -464,6 +518,13 @@ body{
         <div class="prof-room">Room: <span class="hi" id="prof-room">—</span></div>
       </div>
 
+      <label class="prof-row"><span class="pr-k">Next singer alerts</span><input type="checkbox" id="turn-enabled" checked></label>
+      <section class="party-card">
+        <strong>Lock screen alerts</strong>
+        <p id="push-note" role="status"></p>
+        <button id="push-switch">Enable notifications</button>
+      </section>
+      <label class="prof-row" id="buzz-row"><span class="pr-k">Vibrate when I’m next</span><input type="checkbox" id="turn-buzz"></label>
       <div class="prof-row"><span class="pr-k">Room code</span><span class="pr-v hi" id="pr-code">—</span></div>
       <div class="prof-row"><span class="pr-k">Your name</span><span class="pr-v" id="pr-name">—</span></div>
       <div class="prof-row"><span class="pr-k">Server</span><span class="pr-v" id="pr-server" style="font-size:.72rem;color:var(--text2)">—</span></div>
@@ -481,6 +542,15 @@ body{
           <label><input type="checkbox" data-option="locked"> Lock new joins</label>
           <label><input type="checkbox" data-option="fair"> Fair singer rotation</label>
           <label><input type="checkbox" data-option="voting"> Audience voting</label>
+          <details id="birthday-plan">
+            <summary>Birthday celebration</summary>
+            <p>Plays once on this date when the TV is idle. Uses the TV’s local date.</p>
+            <input id="birthday-name" aria-label="Birthday name" placeholder="Name" maxlength="40">
+            <input id="birthday-date" aria-label="Celebration date" type="date">
+            <button id="birthday-set">Schedule</button>
+            <button id="birthday-clear">Cancel</button>
+            <p id="birthday-status" role="status"></p>
+          </details>
           <strong>Connected phones</strong>
           <div id="roster"></div>
           <button id="end-room">End session</button>
@@ -507,11 +577,12 @@ body{
   <!-- Playback dock -->
   <section id="mini" hidden aria-label="Now playing">
     <button id="mini-track"><strong></strong><small></small></button>
-    <button id="mini-play"></button><button id="mini-next" aria-label="Next song">⏭</button>
+    <button id="mini-play" aria-label="Play"><svg aria-hidden="true" viewBox="0 0 24 24"><path class="play-icon" d="M6 4.8Q6 2.7 8 3.8L20 11Q21.6 12 20 13L8 20.2Q6 21.3 6 19.2Z"/><g class="pause-icon"><rect x="5" y="4" width="5" height="16" rx="1.5"/><rect x="14" y="4" width="5" height="16" rx="1.5"/></g></svg></button><button id="mini-next" aria-label="Next song"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 5Q4 3 6 4L16 11Q17.5 12 16 13L6 20Q4 21 4 19Z"/><rect x="17" y="4" width="3.5" height="16" rx="1.5"/></svg></button>
     <progress id="mini-progress" max="1" value="0" aria-label="Song progress"></progress>
   </section>
   <nav id="tab-bar" aria-label="Remote navigation">
-    <button class="tab-btn active" data-tab="queue" aria-pressed="true"><div class="ti-wrap"><svg viewBox="0 0 24 24" width="23" height="23" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h17M3 12h9M3 19h9M16 11l6 4-6 4z"/></svg></div><span class="tl">Queue</span></button>
+    <button class="tab-btn active" data-tab="home" aria-pressed="true"><div class="ti-wrap"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 10 12 3 21 10V21H15V14H9V21H3Z"/></svg></div><span class="tl">Home</span></button>
+    <button class="tab-btn" data-tab="queue" aria-pressed="false"><div class="ti-wrap"><svg viewBox="0 0 24 24" width="23" height="23" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h17M3 12h9M3 19h9M16 11l6 4-6 4z"/></svg></div><span class="tl">Queue</span></button>
     <button class="tab-btn" data-tab="search"><div class="ti-wrap"><svg viewBox="0 0 24 24" width="23" height="23" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 17l5 5M19 11a8 8 0 1 1-16 0 8 8 0 1 1 16 0"/></svg></div><span class="tl">Search</span></button>
     <button class="tab-btn" data-tab="control"><div class="ti-wrap"><svg viewBox="0 0 24 24" width="23" height="23" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4v8m0 5v3M12 4v3m0 5v8M20 4v8m0 5v3M1 14h6M9 9h6M17 14h6"/></svg></div><span class="tl">Remote</span></button>
     <button class="tab-btn" data-tab="profile"><div class="ti-wrap"><svg viewBox="0 0 24 24" width="23" height="23" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21v-2a8 6 0 0 1 16 0v2M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0"/></svg></div><span class="tl">Profile</span></button>
@@ -563,6 +634,11 @@ body{
 </dialog>
 <div id="mob-toast" role="status"></div>
 
+<dialog id="recap" class="session-sheet" aria-label="Session summary">
+  <small>CyberKTV · Session summary</small><h2>That’s a wrap!</h2>
+  <div class="totals"></div><div class="highlights"></div>
+  <button>Done</button>
+</dialog>
 <script src="/js/qrcode.min.js"></script>
 <script src="/socket.io/socket.io.js"></script>
 <script>
@@ -645,7 +721,7 @@ const urlParams = new URLSearchParams(location.search);
 if (urlParams.get('room')) document.getElementById('code-input').value = urlParams.get('room').toUpperCase();
 
 // ── Socket ────────────────────────────────────────────────
-const socket = io();
+const socket = io({autoConnect:false});
 
 // ── Join ──────────────────────────────────────────────────
 document.getElementById('join-btn').addEventListener('click', doJoin);
@@ -707,7 +783,8 @@ socket.on('join-error', ({ message }) => {
   if (isReconnecting) resetAndShowJoin();
   showErr(message);
 });
-socket.on('room-closed', () => {
+socket.on('room-closed', data => {
+  displayRecap(data);
   resetAndShowJoin();
   showErr('Room closed. Scan the TV code again.');
 });
@@ -762,9 +839,10 @@ function updateNP() {
 }
 
 function setPlayBtn(playing) {
+  renderHome();
   for (const id of ['mini-play','ctrl-play']) {
     const btn = document.getElementById(id);
-    btn.textContent = playing ? '⏸' : '▶';
+    btn.classList.toggle('is-playing',playing);
     btn.setAttribute('aria-label', playing ? 'Pause' : 'Play');
   }
 
@@ -808,6 +886,7 @@ function updateQueue() {
   if (dragging) return;
   const list = document.getElementById('queue-list');
   renderPreview();
+  renderHome();
   if (!appState.queue.length) {
     updateWait();
     list.innerHTML = '<div class="q-empty"><img src="/mic.svg" alt=""><strong>The stage is yours</strong><p>Choose the first song for this room.</p><button class="find-song">Find a song</button></div>';
@@ -819,7 +898,7 @@ function updateQueue() {
       <img class="q-thumb" src="${esc(s.thumbnail)}" alt="" loading="lazy">
       <div class="q-info">
         <div class="q-title">${esc(s.title)}</div>
-        <button class="q-singer-lbl" aria-label="Edit singer ${esc(s.singerName)}">✎ ${esc(s.singerName)}</button><span class="eta"></span>
+        <div class="queue-credit"><button class="q-singer-lbl" aria-label="Edit singer ${esc(s.singerName)}">✎ ${esc(s.singerName)}</button><span class="eta"></span></div>
       </div>
       <div class="q-btns">
         <button class="q-btn" data-dir="up" aria-label="Move up" data-idx="${i}" ${i===0?'disabled':''}>▲</button>
@@ -957,8 +1036,10 @@ function doSearch(q) {
     return;
   }
   if (q.length > 256) return toast('Use a shorter search.');
+  recentQueries = [q,...recentQueries.filter(item=>item!==q)].slice(0,5);
+  showQueries();
   document.getElementById('search-status').textContent = 'Searching…';
-  document.getElementById('search-results').innerHTML = '';
+  document.getElementById('search-results').innerHTML = '<div class="skeleton" aria-hidden="true"></div>'.repeat(4);
   socket.emit('search-songs', { query: q, language: document.getElementById('language').value, requestId: ++searchId });
 }
 
@@ -1083,6 +1164,7 @@ function resetAndShowJoin() {
   document.getElementById('join-screen').style.display = 'flex';
   resetLibrary();
   resetParty();
+  resetPerformance();
   roomCode = null; joinUrl = ''; qrBuilt = false; isReconnecting = false;
   appState = {
     queue:[], currentSong:null, isPlaying:false, currentTime:0, duration:0,
@@ -1090,11 +1172,12 @@ function resetAndShowJoin() {
     showRoomCode:true, showSongDetails:true, isMuted:false
   };
   document.getElementById('code-input').value = '';
+  recentQueries = [];
+  showQueries();
   document.getElementById('name-input').value = myName;
   document.getElementById('join-error').textContent = '';
   document.getElementById('qr-share-box').innerHTML = '';
-  document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === 'queue'));
-  document.querySelectorAll('.panel').forEach(p => p.classList.toggle('active', p.id === 'panel-queue'));
+  document.querySelector('[data-tab="home"]').click();
   document.getElementById('detail-modal').classList.remove('show');
   document.getElementById('qr-modal').classList.remove('show');
 }
@@ -1121,13 +1204,18 @@ socket.on('score-reveal', data => {
   document.getElementById('ctrl-score-val').textContent = data.score;
   document.getElementById('ctrl-score-stars').textContent = '⭐'.repeat(data.stars) + '☆'.repeat(5 - data.stars);
   document.getElementById('ctrl-score').style.display = 'block';
-  setTimeout(() => document.getElementById('ctrl-score').style.display = 'none', 6000);
+
   document.querySelector('.tab-btn[data-tab="control"]').click();
 });
 socket.on('disconnect', () => toast('Connection lost — reconnecting…', 4000));
 </script>
 <script src="/js/Sortable.min.js"></script>
+<script src="/js/stage.js"></script>
 <script src="/js/remote.js"></script>
 <script src="/js/party.js"></script>
+<script src="/js/performance.js"></script>
+<script src="/js/session-ui.js"></script>
+<script src="/js/phone-tools.js"></script>
+<script>socket.connect();</script>
 </body>
 </html>

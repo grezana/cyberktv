@@ -5,19 +5,25 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>CyberKTV — TV</title>
 <link rel="stylesheet" href="/tv.css">
+<link rel="stylesheet" href="/session.css">
+<link rel="stylesheet" href="/stage.css">
 </head>
 <body>
-<div id="host-panel"><button id="get-pin">Host PIN · H</button><output id="host-code"></output><button hidden id="unlock">Unlock room</button></div>
+<div id="host-panel"><button id="fullscreen" aria-keyshortcuts="f">Full screen · F</button><button id="check-tv">Diagnostics · D</button><button id="get-pin">Host PIN · H</button><output id="host-code"></output><button hidden id="unlock">Unlock room</button></div>
 <div id="emoji-layer"></div>
 <div id="emoji-toast"></div>
 <div id="song-added-banner"></div>
 
 <button id="activate-overlay">Press any key or tap to enable sound</button>
 <main id="idle-screen">
+  <div class="lights" aria-hidden="true"></div>
+  <div id="birthday-stage" hidden><span>Happy birthday!</span><strong id="honoree"></strong></div>
+  <div id="network" title="Room connection"></div>
   <div class="brand"><i></i>Cyber<span>KTV</span></div>
+  <div class="soundscape" aria-hidden="true"></div>
   <section id="stage">
     <img src="/mic.svg" alt="">
-    <h1>Pick your <em>song.</em></h1>
+    <h1>Own the <em>stage.</em></h1>
     <p id="no-song">Add songs and control the TV from your phone.</p>
   </section>
   <section id="join-box">
@@ -58,12 +64,23 @@
 
 <!-- Queue sidebar -->
 <div id="queue-sidebar">
-  <div class="sb-header">Queue</div>
+  <div class="sb-header">Queue <span id="queue-count"></span></div>
   <div id="queue-list"><div class="q-empty">No upcoming songs</div></div>
   <div id="sb-footer"><span id="client-count-text">0 guests online</span></div>
 </div>
 
 <!-- Score overlay -->
+<div id="pause-chip">Ⅱ &nbsp; Paused</div>
+<div id="handoff" hidden>
+  <div class="soundscape" aria-hidden="true"></div>
+  <div class="handoff-card">
+    <div class="handoff-label">Next singer</div>
+    <strong id="handoff-singer"></strong>
+    <div id="handoff-title"></div>
+    <div id="handoff-clock"></div><div id="handoff-progress"></div>
+  </div>
+</div>
+<button id="resume-video" hidden>Tap to start the song</button>
 <div id="score-overlay">
   <div class="score-card">
     <div class="score-singer" id="sc-singer"></div>
@@ -73,6 +90,38 @@
   </div>
 </div>
 
+<dialog class="session-sheet" id="diagnostics">
+  <small>CyberKTV · TV health</small><h2>Diagnostics</h2>
+  <label id="safe-control">TV edge margin <input id="safe-area" type="range" min="0" max="5" value="0"><output id="safe-value"></output></label>
+  <dl id="checks"></dl>
+  <button id="test-sound">Test sound</button><button id="recheck">Refresh</button>
+  <button id="reconnect-tv">Reconnect</button><button id="reload-tv">Reload TV</button>
+  <button id="close-checks">Done</button>
+</dialog>
+<dialog class="session-sheet" id="recovery">
+  <small>CyberKTV · Saved sessions</small><h2>Welcome back</h2>
+  <p id="auto-resume"></p><div id="room-options"></div><button id="fresh-room">Start a new room</button>
+</dialog>
+<dialog id="ceremony" aria-label="Performance awards">
+  <div class="ribbons" aria-hidden="true"></div>
+  <div class="gala">
+    <div class="gala-brand">CyberKTV &nbsp; / &nbsp; Performance awards</div>
+    <svg class="trophy" viewBox="0 0 100 100" aria-hidden="true">
+      <defs><linearGradient id="gold"><stop stop-color="#ffb260"/><stop offset=".47" stop-color="#fff5c4"/><stop offset="1" stop-color="#ffac57"/></linearGradient></defs>
+      <path d="M28 21H10Q10 51 38 52M72 21H90Q90 51 62 52M50 60V82M32 88H68" fill="none" stroke="url(#gold)" stroke-width="7" stroke-linecap="round"/>
+      <path fill="url(#gold)" d="M24 11H76Q76 64 50 65Q24 64 24 11"/>
+      <path fill="#813654" d="M50 20 54 30 65 31 56 39 59 49 50 43 41 49 44 39 35 31 46 30Z"/>
+    </svg>
+    <div id="winner" aria-live="polite" aria-atomic="true"></div>
+    <div class="gala-steps" aria-hidden="true"></div>
+  </div>
+  <button id="skip-awards">Skip to summary</button>
+</dialog>
+<dialog id="recap" class="session-sheet" aria-label="Session summary">
+  <small>CyberKTV · Session summary</small><h2>That’s a wrap!</h2>
+  <div class="totals"></div><div class="highlights"></div>
+  <button>Done</button>
+</dialog>
 <script src="/js/qrcode.min.js"></script>
 <script src="/socket.io/socket.io.js"></script>
 <script>
@@ -83,7 +132,8 @@
 // needs to allow autoplay for the entire session.
 // ─────────────────────────────────────────────────────────
 let audioCtx = null;
-let reactionBus;
+let reactionBus, reactionGain;
+let effectLevel = 65;
 let audioUnlocked = false;
 
 function getCtx() {
@@ -92,7 +142,10 @@ function getCtx() {
     reactionBus = audioCtx.createDynamicsCompressor();
     reactionBus.threshold.value = -16;
     reactionBus.ratio.value = 8;
-    reactionBus.connect(audioCtx.destination);
+    reactionGain = audioCtx.createGain();
+    reactionGain.gain.value = effectLevel / 100;
+    reactionBus.connect(reactionGain);
+    reactionGain.connect(audioCtx.destination);
   }
   if (audioCtx.state === 'suspended') audioCtx.resume();
   return audioCtx;
@@ -105,16 +158,51 @@ async function unlockAudio() {
     const ctx = getCtx();
     if (ctx.state !== 'running') await ctx.resume();
     audioUnlocked = ctx.state === 'running';
+    window.dispatchEvent(new Event('audio-ready'));
     prompt.classList.toggle('hidden', audioUnlocked);
   } catch {
     prompt.textContent = 'Sound unavailable · tap to retry';
   }
-  if (playerReady && player && state.currentSong && state.isPlaying) player.playVideo();
+  if (playerReady && player && state.currentSong && state.isPlaying && !transitionEnd) player.playVideo();
 }
 
-function playReaction(emoji) {
-  if (!audioUnlocked || !emojiSounds[emoji]) return;
-  emojiSounds[emoji]();
+function setReactionVolume(volume) {
+  effectLevel = volume;
+  if (reactionGain) reactionGain.gain.setTargetAtTime(volume / 100, audioCtx.currentTime, 0.015);
+}
+
+const reactionClips = {'👏':'clap','💋':'kiss','❤️':'kiss','😂':'laugh','🔥':'cheer','⭐':'disco'};
+const samples = new Map();
+function loadReaction(name) {
+  if (!samples.has(name)) {
+    const ctx = getCtx();
+    const sample = fetch('/audio/'+name+'.wav')
+      .then(response=>{
+        if (!response.ok) throw Error('Missing reaction clip');
+        return response.arrayBuffer();
+      })
+      .then(bytes=>ctx.decodeAudioData(bytes))
+      .catch(error=>{
+        samples.delete(name);
+        console.warn('Reaction audio unavailable',name,error);
+        return null;
+      });
+    samples.set(name,sample);
+  }
+  return samples.get(name);
+}
+window.addEventListener('audio-ready',()=>{
+  for (const name of new Set(Object.values(reactionClips))) loadReaction(name);
+});
+async function playReaction(emoji) {
+  const name = reactionClips[emoji];
+  if (!effectLevel || !audioUnlocked || !name) return;
+  const buffer = await loadReaction(name);
+  if (!buffer || !effectLevel) return;
+  const source = getCtx().createBufferSource();
+  source.buffer = buffer;
+  source.connect(reactionBus);
+  source.start(0,0,1.5);
 }
 
 document.addEventListener('click',      unlockAudio, { capture: true });
@@ -122,86 +210,11 @@ document.addEventListener('touchstart', unlockAudio, { capture: true });
 document.addEventListener('keydown',    unlockAudio, { capture: true });
 
 // ─────────────────────────────────────────────────────────
-// Synthesised emoji sounds
-// ─────────────────────────────────────────────────────────
-function sfxApplause() {
-  const ctx = getCtx(), dur = 2.2;
-  const buf = ctx.createBuffer(2, ctx.sampleRate * dur, ctx.sampleRate);
-  for (let c = 0; c < 2; c++) {
-    const d = buf.getChannelData(c);
-    for (let i = 0; i < d.length; i++) {
-      const t = i / ctx.sampleRate, phase = (t * 6.5) % 1;
-      const env = phase < 0.28 ? Math.sin((phase / 0.28) * Math.PI) ** 2 : 0;
-      d[i] = (Math.random() * 2 - 1) * env * (1 - t / dur) * 0.6;
-    }
-  }
-  const src = ctx.createBufferSource(); src.buffer = buf;
-  const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 2800; f.Q.value = 1.5;
-  const g = ctx.createGain(); g.gain.setValueAtTime(0.7, ctx.currentTime);
-  g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + dur);
-  src.connect(f); f.connect(g); g.connect(reactionBus); src.start();
-}
-function sfxLaughing() {
-  const ctx = getCtx();
-  for (let i = 0; i < 7; i++) {
-    const t = ctx.currentTime + i * 0.19;
-    const osc = ctx.createOscillator(), g = ctx.createGain();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(360 + (i % 2) * 90, t);
-    osc.frequency.linearRampToValueAtTime(240, t + 0.15);
-    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.28, t + 0.03);
-    g.gain.exponentialRampToValueAtTime(0.001, t + 0.17);
-    osc.connect(g); g.connect(reactionBus); osc.start(t); osc.stop(t + 0.2);
-  }
-}
-function sfxKiss() {
-  const ctx = getCtx();
-  [0, 250].forEach(delay => {
-    const t = ctx.currentTime + delay / 1000;
-    const osc = ctx.createOscillator(), g = ctx.createGain();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(1100, t);
-    osc.frequency.exponentialRampToValueAtTime(380, t + 0.09);
-    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.35, t + 0.01);
-    g.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
-    osc.connect(g); g.connect(reactionBus); osc.start(t); osc.stop(t + 0.15);
-  });
-}
-function sfxCheering() {
-  const ctx = getCtx();
-  [261, 329, 392, 523, 659].forEach((freq, i) => {
-    const t = ctx.currentTime + i * 0.13;
-    const osc = ctx.createOscillator(), g = ctx.createGain();
-    osc.type = 'triangle'; osc.frequency.value = freq;
-    g.gain.setValueAtTime(0.28, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.28);
-    osc.connect(g); g.connect(reactionBus); osc.start(t); osc.stop(t + 0.3);
-  });
-  const buf = ctx.createBuffer(1, ctx.sampleRate * 1.2, ctx.sampleRate);
-  const d = buf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-  const ns = ctx.createBufferSource(); ns.buffer = buf;
-  const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 1500; f.Q.value = 2;
-  const ng = ctx.createGain(); ng.gain.setValueAtTime(0.12, ctx.currentTime);
-  ng.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 1.2);
-  ns.connect(f); f.connect(ng); ng.connect(reactionBus); ns.start();
-}
-function sfxFire() {
-  const ctx = getCtx();
-  const buf = ctx.createBuffer(1, ctx.sampleRate * 0.7, ctx.sampleRate);
-  const d = buf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-  const src = ctx.createBufferSource(); src.buffer = buf;
-  const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 280;
-  const g = ctx.createGain(); g.gain.setValueAtTime(0.45, ctx.currentTime);
-  g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.7);
-  src.connect(f); f.connect(g); g.connect(reactionBus); src.start();
-}
-const emojiSounds = { '👏': sfxApplause, '😂': sfxLaughing, '❤️': sfxKiss, '⭐': sfxCheering, '🔥': sfxFire };
-
-// ─────────────────────────────────────────────────────────
 // Emoji zoom-pop burst
 // ─────────────────────────────────────────────────────────
 function showEmojiPop(emoji, count = 7) {
   const layer = document.getElementById('emoji-layer');
-  const kind = { '👏':'clap', '❤️':'love', '🔥':'fire', '😂':'laugh', '⭐':'star' }[emoji];
+  const kind = { '👏':'clap', '❤️':'love', '💋':'love', '🔥':'fire', '😂':'laugh', '⭐':'star' }[emoji];
   if (!kind) return;
   for (let i = 0; i < count; i++) {
     setTimeout(() => {
@@ -254,7 +267,12 @@ window.onYouTubeIframeAPIReady = function () {
           updateNextUp();
           socket.emit('song-ended', { songId: state.currentSong.id });
         }
-        if (e.data === S.PLAYING) { startTick(); }
+        if (e.data === S.PLAYING) {
+          if (transitionEnd) return;
+          document.body.classList.remove('loading-song');
+          resumeVideo.hidden = true;
+          startTick();
+        }
         if (e.data === S.PAUSED || e.data === S.BUFFERING) { stopTick(); }
         // CUED fires when browser policy held the video back — retry play from state-change context
         if (e.data === S.CUED && state.currentSong && state.isPlaying) {
@@ -264,7 +282,7 @@ window.onYouTubeIframeAPIReady = function () {
           }, 150);
         }
       },
-      onAutoplayBlocked: () => showToast('▶', 'Press play on the remote or interact with the TV to resume.'),
+      onAutoplayBlocked: () => { resumeVideo.hidden = false; },
       onError: (e) => {
         if (!state.currentSong) return;
         console.warn('[YT] Playback error', e.data);
@@ -283,6 +301,8 @@ window.onYouTubeIframeAPIReady = function () {
 
 function syncPlayer() {
   stopTick();
+  resumeVideo.hidden = true;
+  document.body.classList.toggle('loading-song', !!state.currentSong && state.isPlaying);
   if (!playerReady) return; // onReady reads the latest state, never a stale retry.
   if (!state.currentSong) {
     player.stopVideo();
@@ -385,6 +405,8 @@ function updateCornerBadge() {
 
 function applyState(s) {
   state = { ...state, ...s };
+  document.body.classList.toggle('paused', !!state.currentSong && !state.isPlaying);
+  setReactionVolume(s.reactionVolume ?? 65);
   document.body.classList.toggle('playing', !!state.currentSong);
   state.remaining = s.duration ? s.duration - s.currentTime : Infinity;
 
@@ -455,14 +477,15 @@ function updateNextUp() {
 }
 
 function updateQueue() {
+  document.getElementById('queue-count').textContent = state.queue.length;
   if (!state.queue.length) {
     queueList.innerHTML = '<div class="q-empty">No upcoming songs</div>';
     return;
   }
   queueList.innerHTML = state.queue.map((s, i) => `
-    <div class="q-item">
+    <div class="tv-request">
       <div class="q-num">${i + 1}</div>
-      <img class="q-thumb" src="${esc(s.thumbnail)}" alt="" loading="lazy">
+      <img class="q-thumb" src="${esc(s.thumbnail || '/mic.svg')}" alt="" loading="lazy">
       <div class="q-texts">
         <div class="q-title">${esc(s.title)}</div>
         <div class="q-singer">${esc(s.singerName)}</div>
@@ -483,7 +506,7 @@ function showScore(data) {
   document.getElementById('sc-stars').textContent  = '⭐'.repeat(data.stars) + '☆'.repeat(5 - data.stars);
   scoreOverlay.classList.add('show');
   showEmojiPop('⭐', 10);
-  setTimeout(() => scoreOverlay.classList.remove('show'), 4200);
+
 }
 
 function showToast(emoji, name) {
@@ -498,7 +521,87 @@ function showToast(emoji, name) {
 // ─────────────────────────────────────────────────────────
 // Socket
 // ─────────────────────────────────────────────────────────
-const socket = io();
+const socket = io({autoConnect:false});
+const fullscreen = document.getElementById('fullscreen');
+const resumeVideo = document.getElementById('resume-video');
+resumeVideo.onclick = () => {
+  if (playerReady && state.currentSong && !transitionEnd) player.playVideo();
+};
+let wakeLock;
+async function updateFullscreen() {
+  const active = !!(document.fullscreenElement || document.webkitFullscreenElement);
+  fullscreen.textContent = active ? 'Exit full screen · F' : 'Full screen · F';
+  revealControls();
+  if (!active || document.hidden) {
+    await wakeLock?.release().catch(() => {});
+    wakeLock = null;
+  } else if (!wakeLock && navigator.wakeLock) {
+    try {
+      const lock = await navigator.wakeLock.request('screen');
+      if (document.hidden || !(document.fullscreenElement || document.webkitFullscreenElement)) {
+        await lock.release();
+        return;
+      }
+      wakeLock = lock;
+      lock.onrelease = () => { if (wakeLock === lock) wakeLock = null; };
+    } catch { /* Screen wake locks are optional on LAN connections. */ }
+  }
+}
+async function toggleFullscreen() {
+  const root = document.documentElement;
+  try {
+    if (document.fullscreenElement || document.webkitFullscreenElement) {
+      await (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+    } else {
+      await (root.requestFullscreen || root.webkitRequestFullscreen).call(root);
+    }
+  } catch { showToast('↗', 'Use the browser full-screen command on this TV.'); }
+}
+fullscreen.onclick = () => { fullscreen.blur(); toggleFullscreen(); };
+document.addEventListener('fullscreenchange', updateFullscreen);
+document.addEventListener('webkitfullscreenchange', updateFullscreen);
+document.addEventListener('visibilitychange', updateFullscreen);
+document.addEventListener('keydown', e => {
+  if (!e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && e.key.toLowerCase() === 'f') {
+    e.preventDefault();
+    toggleFullscreen();
+  }
+});
+document.addEventListener('pointerdown', () => {
+  if (hostPanel.classList.contains('quiet')) revealControls();
+});
+
+const handoff = document.getElementById('handoff');
+let transitionEnd = 0;
+let transitionTimer;
+function renderHandoff() {
+  const next = state.queue[0];
+  handoff.hidden = !transitionEnd || !next;
+  if (handoff.hidden) return;
+  document.getElementById('handoff-singer').textContent = next.singerName;
+  document.getElementById('handoff-title').textContent = next.title;
+  const seconds = Math.ceil((transitionEnd - performance.now()) / 1000);
+  document.getElementById('handoff-clock').textContent = seconds > 0 ? 'Starting in ' + seconds + ' s' : 'Starting…';
+}
+function setTransition(ms) {
+  clearInterval(transitionTimer);
+  if (ms > 0) document.getElementById('handoff-progress').animate(
+    [{transform:'scaleX(1)'},{transform:'scaleX(0)'}], {duration:ms,fill:'forwards'});
+  transitionEnd = ms > 0 ? performance.now() + ms : 0;
+  document.body.classList.toggle('between-songs', !!transitionEnd);
+  if (transitionEnd) {
+    stopTick();
+    state.remaining = 0;
+    updateNextUp();
+    resumeVideo.hidden = true;
+    transitionTimer = setInterval(renderHandoff, 200);
+  } else scoreOverlay.classList.remove('show');
+  renderHandoff();
+}
+socket.on('transition', ({ songId, ms }) => {
+  if (state.currentSong?.id === songId) setTransition(ms);
+});
+socket.on('reaction-volume', ({ volume }) => setReactionVolume(volume));
 socket.on('display-mode', ({ mode }) => displayMode(mode));
 let session;
 // A newly opened tab may inherit its opener's storage. Only reclaim on reload.
@@ -539,18 +642,28 @@ socket.on('host-pin', pin => {
 });
 unlock.onclick = () => socket.emit('tv-unlock');
 socket.on('host-paired', clearPin);
-socket.on('room-closed', () => {
+socket.on('room-closed', data => {
+  rememberRecap(data);
   session = null;
   clearPin();
   try { sessionStorage.removeItem('cyberktv-tv'); localStorage.removeItem('cyberktv-previous'); } catch {}
-  location.reload();
+  if (data?.awards?.length) {
+    socket.disconnect();
+    state.currentSong = null;
+    state.isPlaying = false;
+    setTransition(0);
+    syncPlayer();
+    runCeremony(data.awards);
+  } else location.reload();
 });
-socket.on('connect', () => socket.emit('create-room', session || {}));
+
 socket.on('disconnect', () => showToast('📡', 'TV disconnected. Reconnecting…'));
 socket.on('playback-error', ({ title }) => showToast('⚠️', 'Unable to play. Skipping ' + title));
 
 socket.on('room-created', ({ roomCode: code, token, resumed, advancing, state: snapshot, count, lanIP, port, publicUrl }) => {
   session = { code, token };
+  state.idleVolume = snapshot.idleVolume;
+  state.ambient = snapshot.ambient;
   try { localStorage.setItem('cyberktv-previous', JSON.stringify(session)); } catch {}
   try { sessionStorage.setItem('cyberktv-tv', JSON.stringify(session)); } catch {}
   roomCode = code;
@@ -566,6 +679,7 @@ socket.on('room-created', ({ roomCode: code, token, resumed, advancing, state: s
   updateCount({ count });
   if (resumed || state.currentSong) {
     applyState(snapshot);
+    setTransition(snapshot.transitionMs);
     if (!advancing) syncPlayer();
   }
   if (!resumed || (!snapshot.currentSong && !snapshot.recent.length)) {
@@ -576,6 +690,7 @@ socket.on('room-created', ({ roomCode: code, token, resumed, advancing, state: s
 });
 
 socket.on('state-update', (s) => {
+  setTransition(0);
   const prevId = state.currentSong?.id;
   state.remaining = Infinity;
   document.body.dataset.mode = 'standard';
@@ -589,12 +704,14 @@ socket.on('state-update', (s) => {
 
 socket.on('queue-update', ({ queue }) => {
   state.queue = queue;
+  if (transitionEnd) renderHandoff();
   updateQueue();
   updateNextUp();
 });
 
 socket.on('playback-update', ({ isPlaying }) => {
   state.isPlaying = isPlaying;
+  document.body.classList.toggle('paused', !!state.currentSong && !isPlaying);
   if (!playerReady) return;
   if (isPlaying) player.playVideo(); else player.pauseVideo();
 });
@@ -661,5 +778,11 @@ function updateCount({ count }) {
     count === 1 ? '1 guest online' : `${count} guests online`;
 }
 </script>
+<script src="/js/session-ui.js"></script>
+<script src="/js/lounge.js"></script>
+<script src="/js/ceremony.js"></script>
+<script src="/js/tv-tools.js"></script>
+<script>socket.connect();</script>
+<script src="/js/stage.js"></script>
 </body>
 </html>

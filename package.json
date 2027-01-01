@@ -17,6 +17,7 @@
     "socket.io": "^4.7.2",
     "sortablejs": "^1.15.7",
     "uuid": "^9.0.0",
+    "web-push": "^4.0.0",
     "youtube-sr": "^4.3.11"
   },
   "devDependencies": {

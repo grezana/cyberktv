@@ -51,18 +51,25 @@ try {
 const rooms = new Map();
 const party = require('./party');
 const { openStore, TTL } = require('./sessions');
-const store = openStore(rooms, require.main === module
-  ? path.join(process.env.CYBERKTV_DATA || path.join(__dirname, '.sessions'), 'rooms.json') : null);
+const dataDir = path.resolve(process.env.CYBERKTV_DATA || path.join(__dirname,'.sessions'));
+const publicRoot = path.resolve(__dirname,'public');
+const relativeData = path.relative(publicRoot,dataDir);
+if (relativeData !== '..' && !relativeData.startsWith('..'+path.sep) && !path.isAbsolute(relativeData)) {
+  throw Error('Keep CYBERKTV_DATA outside public');
+}
+const store = openStore(rooms, require.main === module ? path.join(dataDir,'rooms.json') : null);
+if (require.main === module) io.pushService = require('./push').createPush(dataDir, rooms, store);
+app.get('/health', (req,res) => res.json({app:'CyberKTV',ready:true}));
 
 function closeRoom(room) {
   clearTimeout(room.advanceTimer);
   clearTimeout(room.cleanup);
   rooms.delete(room.code);
-  io.to(room.code).emit('room-closed');
+  io.to(room.code).emit('room-closed', party.recap(room));
   for (const client of io.sockets.sockets.values()) {
     if (client.rooms.has(room.code)) client.resetRoom();
   }
-  store.flush();
+  store.flush(room.code);
 }
 function expireLater(room) {
   clearTimeout(room.cleanup);
@@ -92,6 +99,10 @@ function newRoom(code) {
     currentTime: 0,
     duration: 0,
     volume: 80,
+    idleVolume: 22,
+    ambient: true,
+    reactionVolume: 65,
+    gapMs: 4500,
     showPlaylist: false,
     showQR: true,
     showRoomCode: true,
@@ -112,6 +123,11 @@ function publicState(room) {
     currentTime: room.currentTime,
     duration: room.duration,
     volume: room.volume,
+    idleVolume: room.idleVolume ?? 22,
+    ambient: room.ambient ?? true,
+    reactionVolume: room.reactionVolume ?? 65,
+    gapMs: room.gapMs ?? 4500,
+    transitionMs: room.ending ? Math.max(0, room.nextAt - Date.now()) : 0,
     showPlaylist: room.showPlaylist,
     showQR: room.showQR,
     showRoomCode: room.showRoomCode,
@@ -153,7 +169,9 @@ const checks = new Map(Object.entries({
   'update-singer': p => songRef(p) && short(p.singerName),
   'seek': p => songRef(p) && seconds(p.time),
   'volume-change': p => Number.isFinite(p.volume),
-  'emoji-reaction': p => ['👏','❤️','🔥','😂','⭐'].includes(p.emoji),
+  'reaction-volume': p => Number.isInteger(p.volume) && p.volume >= 0 && p.volume <= 100,
+  'song-gap': p => [2000, 4500, 8000, 12000].includes(p.ms),
+  'emoji-reaction': p => ['👏','❤️','💋','🔥','😂','⭐'].includes(p.emoji),
   'time-update': p => songRef(p) && seconds(p.currentTime) && seconds(p.duration),
   'next-song': songRef,
   'song-ended': songRef,
@@ -177,7 +195,7 @@ io.on('connection', (socket) => {
 
   const { publish, admit, refreshQueue } = party.install(io, socket, () => rooms.get(roomCode), closeRoom);
   socket.onAny(event => {
-    if (event !== 'time-update' && event !== 'search-songs' && event !== 'emoji-reaction') store.save();
+    if (!['ping-room','diagnostics','saved-rooms','visibility'].includes(event) && event !== 'time-update' && event !== 'search-songs' && event !== 'emoji-reaction') store.save();
   });
   socket.resetRoom = () => {
     socket.leave(roomCode);
@@ -186,12 +204,15 @@ io.on('connection', (socket) => {
     isTV = false;
   };
 
-  function leaveGuest() {
+  function leaveGuest(disconnected = false) {
     const room = rooms.get(roomCode);
     if (!roomCode || isTV) return;
     socket.leave(roomCode);
     if (room) {
-      if (socket.data.member) delete socket.data.member.socketId;
+      if (socket.data.member) {
+        delete socket.data.member.socketId;
+        if (!disconnected) delete socket.data.member.push;
+      }
       socket.data.member = null;
       publish(room);
       room.clientCount = Math.max(0, room.clientCount - 1);
@@ -202,6 +223,60 @@ io.on('connection', (socket) => {
   }
 
   socket.leaveParty = leaveGuest;
+
+  socket.on('ping-room', ack => { if (typeof ack === 'function') ack(); });
+  socket.on('diagnostics', ack => {
+    if (!isTV || typeof ack !== 'function') return;
+    ack({store:store.status, search:!!YouTube, push:!!io.pushService, guests:rooms.get(roomCode)?.clientCount});
+  });
+  socket.on('saved-rooms', (list, ack) => {
+    if (roomCode || !Array.isArray(list) || typeof ack !== 'function') return;
+    const found = [];
+    for (const entry of list.slice(0,12)) {
+      const room = rooms.get(entry?.code);
+      if (!room || room.tvSocketId || room.token !== entry.token || room.expires <= Date.now()) continue;
+      found.push({code:room.code, song:room.currentSong?.title, queued:room.queue.length, expires:room.expires});
+    }
+    ack(found.sort((a,b)=>b.expires-a.expires));
+  });
+  socket.on('push-subscribe', (subscription, ack) => {
+    if (typeof ack !== 'function') return;
+    const ok = !!io.pushService?.subscribe(socket.data.member, subscription);
+    ack({ok});
+  });
+  socket.on('visibility', hidden => {
+    if (!socket.data.member || typeof hidden !== 'boolean') return;
+    socket.data.member.background = hidden;
+    party.cue(io,rooms.get(roomCode));
+  });
+  socket.on('idle-settings', data => {
+    const room = rooms.get(roomCode);
+    if (!room || !data || !Number.isInteger(data.volume) || data.volume < 0 || data.volume > 100 ||
+        typeof data.ambient !== 'boolean') return;
+    room.idleVolume = data.volume;
+    room.ambient = data.ambient;
+    io.to(roomCode).emit('idle-settings', {idleVolume:room.idleVolume, ambient:room.ambient});
+  });
+  socket.on('birthday', data => {
+    const room = rooms.get(roomCode);
+    if (!room || socket.data.member?.role !== 'host') return;
+    if (data === null) room.birthday = null;
+    else {
+      if (!short(data?.name,40) || !data.name.trim() || !short(data.date,10) ||
+          !/^\d{4}-\d{2}-\d{2}$/.test(data.date) || !Number.isFinite(Date.parse(data.date)) ||
+          new Date(data.date).toISOString().slice(0,10) !== data.date) return;
+      room.birthday = {name:data.name.trim(),date:data.date,id:uuidv4()};
+    }
+    io.to(room.tvSocketId).emit('birthday-plan',room.birthday);
+    publish(room);
+  });
+  socket.on('birthday-due', id => {
+    const room = rooms.get(roomCode);
+    if (!isTV || !room?.birthday || room.currentSong || room.birthday.id !== id || room.birthday.played) return;
+    room.birthday.played = true;
+    io.to(roomCode).emit('celebrate', {name:room.birthday.name});
+    publish(room);
+  });
 
   socket.on('create-room', session => {
     if (roomCode) return;
@@ -223,7 +298,7 @@ io.on('connection', (socket) => {
     if (room.ending && !room.advanceTimer) advanceQueue(roomCode, room.ending);
     isTV = true;
     socket.join(roomCode);
-    socket.emit('room-created', { roomCode, token: room.token, resumed,
+    socket.emit('room-created', { roomCode, token: room.token, resumed, birthday:room.birthday,
       state: publicState(room), count: room.clientCount, advancing: !!room.advanceTimer,
       lanIP: LAN_IP, port: PORT, publicUrl: PUBLIC_URL });
   });
@@ -248,10 +323,11 @@ io.on('connection', (socket) => {
     roomCode = upper;
     userName = displayName;
     socket.data.member.name = userName;
+    socket.data.member.background = false;
     isTV = false;
     socket.join(roomCode);
     if (!isRejoin) room.clientCount++;
-    socket.emit('room-joined', { ticket: socket.data.member.token, state: publicState(room), lanIP: LAN_IP, port: PORT, publicUrl: PUBLIC_URL });
+    socket.emit('room-joined', { pushKey:io.pushService?.publicKey, subscribed:!!socket.data.member.push, ticket: socket.data.member.token, state: publicState(room), lanIP: LAN_IP, port: PORT, publicUrl: PUBLIC_URL });
     publish(room);
     if (!isRejoin) io.to(room.tvSocketId).emit('client-joined', { name: userName });
     if (!isRejoin) io.to(roomCode).emit('client-count', { count: room.clientCount });
@@ -346,6 +422,7 @@ io.on('connection', (socket) => {
     const [song] = q.splice(from, 1);
     q.splice(beforeId === null ? q.length : q.findIndex(s => s.id === beforeId), 0, song);
     io.to(roomCode).emit('queue-update', { queue: q });
+    party.cue(io, room);
   });
 
   socket.on('set-display-mode', ({ mode }) => {
@@ -404,8 +481,23 @@ io.on('connection', (socket) => {
     if (room?.currentSong?.id !== songId || room.advanceTimer) return;
     time = Math.min(time, room.duration || time);
     room.currentTime = time;
+    party.cue(io, room);
     io.to(room.tvSocketId).emit('do-seek', { time });
     io.to(roomCode).emit('time-update', { currentTime: time, duration: room.duration });
+  });
+
+  socket.on('reaction-volume', ({ volume }) => {
+    const room = rooms.get(roomCode);
+    if (!room) return;
+    room.reactionVolume = volume;
+    io.to(roomCode).emit('reaction-volume', { volume });
+  });
+
+  socket.on('song-gap', ({ ms }) => {
+    const room = rooms.get(roomCode);
+    if (!room) return;
+    room.gapMs = ms;
+    io.to(roomCode).emit('song-gap', { ms });
   });
 
   socket.on('volume-change', ({ volume }) => {
@@ -418,6 +510,7 @@ io.on('connection', (socket) => {
   socket.on('emoji-reaction', ({ emoji }) => {
     const room = rooms.get(roomCode);
     if (!room) return;
+    room.reactions = (room.reactions || 0) + 1;
     io.to(roomCode).emit('emoji-reaction', { emoji, name: userName });
   });
 
@@ -467,6 +560,7 @@ io.on('connection', (socket) => {
     if (room.currentTime === 0 && currentTime > 0) store.save();
     room.currentTime = currentTime;
     room.duration = duration;
+    party.cue(io, room);
     socket.to(roomCode).emit('time-update', { currentTime, duration });
   });
 
@@ -493,11 +587,15 @@ io.on('connection', (socket) => {
       });
     }
     room.ending = songId;
-    room.advanceTimer = setTimeout(() => advanceQueue(room.code, songId), failed ? 1500 : 4500);
+    const ms = failed ? 1500 : room.queue.length ? (room.gapMs ?? 4500) : 4500;
+    room.nextAt = Date.now() + ms;
+    room.advanceTimer = setTimeout(() => advanceQueue(room.code, songId), ms);
+    party.cue(io, room);
+    io.to(roomCode).emit('transition', { songId, ms });
   }
 
   socket.on('disconnect', () => {
-    if (!isTV) return leaveGuest();
+    if (!isTV) return leaveGuest(true);
     const room = rooms.get(roomCode);
     if (room?.tvSocketId !== socket.id) return;
     room.tvSocketId = null;
@@ -513,6 +611,7 @@ io.on('connection', (socket) => {
     clearTimeout(room.advanceTimer);
     room.advanceTimer = null;
     room.ending = null;
+    room.nextAt = null;
     store.save();
     if (room.failedId !== songId) {
       const song = room.currentSong;
@@ -530,6 +629,7 @@ io.on('connection', (socket) => {
       room.isPlaying = false;
     }
     io.to(code).emit('state-update', publicState(room));
+    party.cue(io, room);
   }
 });
 

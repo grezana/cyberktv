@@ -69,7 +69,7 @@ function updateWait() {
   const approx = seconds => seconds < 60 ? '<1 min' : '~' + Math.ceil(seconds / 60) + ' min';
   queue.forEach((song, i) => {
     if (labels[i]) labels[i].textContent = approx(elapsed);
-    elapsed += secondsFor(song) || 240;
+    elapsed += (secondsFor(song) || 240) + (appState.gapMs || 4500) / 1000;
   });
   byId('queue-summary').textContent = (access.fair ? 'Rotation' : 'Up next') + ' · ' + queue.length;
   byId('wait').textContent = queue.length ? approx(elapsed) + ' left' : '';
@@ -138,6 +138,7 @@ function refreshLibrary() {
 }
 function selectSource(next) {
   source = next;
+  showQueries();
   clearTimeout(srchDebounce);
   searchId++;
   document.querySelectorAll('#library button').forEach(btn =>
@@ -207,3 +208,82 @@ function renderPreview() {
 byId('preview-list').onclick = event => {
   if (event.target.matches('.find-song')) document.querySelector('[data-tab="search"]').click();
 };
+
+function renderHome() {
+  const {currentSong:song, queue, isPlaying} = appState;
+  byId('live-status').textContent = song ? (isPlaying ? 'On stage' : 'Paused') : 'Stage open';
+  byId('panel-home').classList.toggle('singing', !!song && isPlaying);
+  byId('live-title').textContent = song?.title || 'Your turn to sing';
+  byId('live-name').textContent = song?.singerName || 'Pick the first song of the night.';
+  const rows = queue.slice(0,5).map((track,i) =>
+    `<div class="preview"><span>${String(i+1).padStart(2,'0')}</span>
+      <div><strong>${esc(track.title)}</strong><small>${esc(track.singerName)}</small></div></div>`);
+  byId('lineup-list').innerHTML = rows.join('') ||
+    '<p>Queue a song to take the next spot.</p>';
+}
+function goToLibrary(section) {
+  document.querySelector('[data-tab="search"]').click();
+  selectSource(section);
+  byId('panel-search').scrollTop = 0;
+  if (section === 'search') byId('search-input').focus();
+}
+byId('discover').onclick = () => goToLibrary('search');
+byId('home-liked').onclick = () => goToLibrary('favorites');
+byId('home-history').onclick = () => goToLibrary('recent');
+byId('home-lists').onclick = () => byId('open-lists').click();
+byId('home-queue').onclick = () => document.querySelector('[data-tab="queue"]').click();
+
+byId('invite').onclick = () => byId('room-chip').click();
+byId('party-shortcut').onclick = () => {
+  document.querySelector('[data-tab="profile"]').click();
+  byId('my-role').closest('section').scrollIntoView({block:'start'});
+};
+
+// Keep recent queries only for the lifetime of this remote session.
+let recentQueries = [];
+function showQueries() {
+  const area = byId('queries');
+  area.hidden = source !== 'search' || !recentQueries.length;
+  area.replaceChildren();
+  if (area.hidden) return;
+  for (const query of recentQueries) {
+    const chip = document.createElement('button');
+    chip.textContent = query;
+    chip.onclick = () => {
+      byId('search-input').value = query;
+      doSearch(query);
+    };
+    area.append(chip);
+  }
+}
+
+// Horizontal swipe opens the existing editor. Drag handles retain sorting.
+let swipe;
+const queueListEl = byId('queue-list');
+queueListEl.addEventListener('touchstart',event=>{
+  swipe = null;
+  if (event.touches.length !== 1 || !event.target.closest('.q-info,.q-thumb')) return;
+  const row = event.target.closest('.q-item');
+  if (row) swipe = {row,x:event.touches[0].clientX,y:event.touches[0].clientY};
+},{passive:true});
+queueListEl.addEventListener('touchcancel',()=>{swipe=null;});
+queueListEl.addEventListener('touchend',event=>{
+  const start = swipe;
+  swipe = null;
+  if (!start?.row.isConnected || dragging) return;
+  const touch = event.changedTouches[0];
+  if (start.x-touch.clientX > 56 && Math.abs(touch.clientY-start.y)<30)
+    start.row.querySelector('.q-singer-lbl').click();
+},{passive:true});
+
+for (const original of document.querySelectorAll('#panel-control [data-emoji]')) {
+  const button = document.createElement('button');
+  button.textContent = original.dataset.emoji;
+  button.setAttribute('aria-label',original.querySelector('.emoji-lbl').textContent);
+  button.onclick = () => {
+    original.click();
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches)
+      button.animate([{transform:'scale(.92)'},{transform:'translateY(-7px) scale(1.2)'},{transform:'none'}],300);
+  };
+  document.querySelector('#home-reactions div').append(button);
+}
